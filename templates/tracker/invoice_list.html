@@ -39,7 +39,7 @@
                     <td> {{ invoice.transport_charges }} </td>
                     <td> {{ invoice.adjustments }} </td>
                     <td> {{ invoice.member_work_items.count }} </td>
-                    <td> {{ invoice.paid_total }} </td>
+                    <td> {{ row.paid_total }} </td>
                     <td><span {% if row.outstanding_total < 0 %}class = "text-negative"{% endif %}> {{row.outstanding_total}} </span></td>
                     <td>
                         <a class = "btn btn-compact" href = "{% url 'tracker:invoice-summary' invoice.pk %}">Summary</a>

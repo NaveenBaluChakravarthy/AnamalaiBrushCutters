@@ -16,7 +16,7 @@ class DashboardTab(BaseTab):
 
     def _invoice_grand_total(self, invoice):
         labor_total = sum((item.invoice_line_total for item in invoice.member_work_items.all()), Decimal('0.00'))
-        return (labor_total + invoice.transport_charges + invoice.adjustments).quentize(Decimal('0.01'))
+        return (labor_total + invoice.transport_charges + invoice.adjustments).quantize(Decimal('0.01'))
 
 
     def list(self, request):

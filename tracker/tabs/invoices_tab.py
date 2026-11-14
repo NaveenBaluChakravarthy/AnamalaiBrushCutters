@@ -50,9 +50,9 @@ class InvoicesTab(OwnerScopedCrudTab):
                 'paid_total': paid_total,
                 'outstanding_total': outstanding_total,
             })
-            return {
-                'invoice_rows': invoice_rows,
-            }
+        return {
+            'invoice_rows': invoice_rows,
+        }
 
     def get_form_kwargs(self, request, instance = None):
         kwargs = super().get_form_kwargs(request, instance)
@@ -284,7 +284,7 @@ class InvoicesTab(OwnerScopedCrudTab):
         
     def summary(self, request, pk):
         instance = get_object_or_404(self.get_queryset(request), pk = pk)
-        work_items = invoice.member_work_items.select_related('worker').all()
+        work_items = instance.member_work_items.select_related('worker').all()
 
         member_rows = []
         total_hours = Decimal('0.00')
@@ -309,7 +309,7 @@ class InvoicesTab(OwnerScopedCrudTab):
                 'invoice': instance,
                 'member_rows': member_rows,
                 'total_hours': total_hours,
-                'labor_total': total_labor,
+                'labor_total': labor_total,
                 'grand_total': grand_total,
             }
         )
