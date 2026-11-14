@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %} Invoice {% endblock %}
+
+{% block content %}
+
+<div class = "header">
+    <div>
+        <h1 class = "title">Invoice</h1>
+        <p class = "muted">Create and maintain invoice runs by client and worker group.</p>
+    </div>
+    <a class = "btn" href = "{% url 'tracker:invoice-create' %}">Create Invoice</a>
+</div>
+
+<div class = "card">
+    <div class = "table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Client</th>
+                    <th>Group</th>
+                    <th>Hourly Rate</th>
+                    <th>Transport</th>
+                    <th>Adjustments</th>
+                    <th>Members</th>
+                    <th>Received</th>
+                    <th>Outstanding</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in invoice_rows %}
+                {% with invoice=row.invoice %}
+                <tr>
+                    <td> {{ invoice.date }} </td>
+                    <td> {{ invoice.client.client_id }} - {{ invoice.client.name }} </td>
+                    <td> {{ invoice.group.name }} </td>
+                    <td> {{ invoice.client_hourly_rate }} </td>
+                    <td> {{ invoice.transport_charges }} </td>
+                    <td> {{ invoice.adjustments }} </td>
+                    <td> {{ invoice.member_work_items.count }} </td>
+                    <td> {{ invoice.paid_total }} </td>
+                    <td><span {% if row.outstanding_total < 0 %}class = "text-negative"{% endif %}> {{row.outstanding_total}} </span></td>
+                    <td>
+                        <a class = "btn btn-compact" href = "{% url 'tracker:invoice-summary' invoice.pk %}">Summary</a>
+                        <a class = "btn btn-compact" href = "{% url 'tracker:invoice-update' invoice.pk %}">Edit</a>
+                        <a class = "btn btn-compact" href = "{% url 'tracker:invoice-payment' invoice.pk %}">Record Receipt</a>
+                    </td>
+                </tr>
+                {% endwith %}
+                {% empty %}
+                <tr>
+                    <td colspan = "10" class = "muted">No invoices found.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

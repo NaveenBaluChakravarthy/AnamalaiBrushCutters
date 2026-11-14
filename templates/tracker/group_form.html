@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %} {{title}} {% endblock %}
+
+{% block content %}
+
+<div class = "header">
+    <div>
+        <h1 class = "title">{{title}}</h1>
+        <p class = "muted">Assign workers to groups for quick team management.</p>
+    </div>
+    <a class = "btn" href = "{% url 'tracker:group-list' %}">Back to Groups</a>
+</div>
+
+<div class = "card" style = "max-width: 680px">
+    <form method = "post">
+        {% csrf_token %}
+        {% for field in form %}
+        <div class = "field">
+            <label for = "{{ field.id_for_label }}"> {{ field.label}} </label>
+            {{ field }}
+            {% if field.errors %}
+            <div style = "color: #FFD4D4; margin-top: 2px; font-size: 0.84rem;">{{ field.errors|striptags }}</div>
+            {% endif %}
+        </div>
+        {% endfor %}
+
+        <div class = "actions" style = "margin-top: 10px">
+            <button class = "btn btn-primary" type = "submit">Save Group</button>
+            <a class = "btn" href = "{% url 'tracker:group-list' %}">Cancel</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

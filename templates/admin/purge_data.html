@@ -1,0 +1,21 @@
+{% extends "admin:base_site.html" %}
+
+{% block content %}
+<div id = "content-main">
+    <h1>Delete all data except users</h1>
+    <p>This action will permanently delete all data. User and superuser accounts will be preserved.</p>
+    <p><strong>Type DELETE ALL DATA to confirm</strong></p>
+
+    <form method = "post" style = "margin-top: 16px">
+        {% csrf_token %}
+        <div style = "margin-bottom: 12px; max-width: 360px">
+            <label for = "id_confirmation" style = "display: block; margin-bottom: 6px; font-weight: 600">Confirm</label>
+            <input id = "id_confirmation" type = "text" name = "confirmation" required>
+        </div>
+        <div>
+            <button type = "submit" class = "deletelink">Delete all data</button>
+            <a href = "{% url 'admin:index' %}" style = "margin-left: 10px">Cancel</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

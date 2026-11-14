@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %} Record Worker Payment {% endblock %}
+
+{% block content %}
+
+<div class = "header">
+    <div>
+        <h1 class = "title">Record Worker Payment</h1>
+        <p class = "muted">Record payment for {{ worker.worker_id }} - {{ worker.name }}.</p>
+    </div>
+    <a class = "btn" href = "{% url 'tracker:worker-summary-list' %}">Back to Worker Summary</a>
+</div>
+
+<div class = "row" style = "grid-template-columns: minmax(0, 280px) minmax(0, 1fr); align-items: start; gap: 12px">
+    <div class = "card">
+        <h2 class="title" style="font-size: 1rem; margin-bottom: 8px">Current Totals</h2>
+        <div class = "field">
+            <label>Current Group</label>
+            <div class = "muted" style = "font-size: 0.95rem;">{% if worker.group %}{{ worker.group.name }}{% else %}<span class = "muted">-</span>{% endif %}</div>
+        </div>
+        <div class = "field">
+            <label>Total Earnings</label>
+            <div class = "muted" style = "font-size: 0.95rem;">{{ current_earnings }}</div>
+        </div> 
+        <div class = "field">
+            <label>Total Payments</label>
+            <div class = "muted" style = "font-size: 0.95rem;">{{ current_payments }}</div>
+        </div>  
+        <div class = "field">
+            <label>Net Balance</label>
+            <div class = "muted {% if current_balance < 0 %}text-negative{% endif %}" style = "font-size: 0.95rem;">{{ current_balance }}</div>
+        </div>                      
+    </div>
+
+    <div class = "card" style = "max-width: 680px; width: 100%">
+        <form method = "post">
+            {% csrf_token %}
+            {% for field in form %}
+            <div class = "field">
+                <label for = "{{ field.id_for_label }}"> {{ field.label}} </label>
+                {{ field }}
+                {% if field.errors %}
+                <div style = "color: #FFD4D4; margin-top: 2px; font-size: 0.84rem;">{{ field.errors|striptags }}</div>
+                {% endif %}
+            </div>
+            {% endfor %}
+
+            <div class = "actions" style = "margin-top: 10px">
+                <button class = "btn btn-primary" type = "submit">Save Payment</button>
+                <a class = "btn" href = "{% url 'tracker:worker-summary-list' %}">Cancel</a>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

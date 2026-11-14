@@ -1,0 +1,166 @@
+{% extends "base.html" %}
+{% block title %} {{page_title}} {% endblock %}
+
+{% block content %}
+
+<div class = "header">
+    <div>
+        <h1 class = "title">{{page_title}}</h1>
+        <p class = "muted">Populate member work items from group and session times. Adjust before save.</p>
+    </div>
+    <a class = "btn" href = "{% url 'tracker:invoice-list' %}">Back to Groups</a>
+</div>
+
+<div class = "card" style = "max-width: 980px">
+    <form method = "post" id = "invoice-form">
+        {% csrf_token %}
+        {% if form.non_field_errors %}
+        <div style = "color: #FFD4D4; margin-bottom: 8px; font-size: 0.84rem;"> {{ form.non_field_errors|striptags }} </div>
+        {% endif %}
+
+        <div class = "row" style = "grid-template-columns: repeat(1, minmax(0, 1fr)); gap: 10px; margin-bottom: 10px">
+            {% for field in form %}
+            <div class = "field" style = "margin-bottom: 0;">
+                <label for = "{{ field.id_for_label }}"> {{ field.label}} </label>
+                {{ field }}
+                {% if field.errors %}
+                <div style = "color: #FFD4D4; margin-top: 2px; font-size: 0.84rem;">{{ field.errors|striptags }}</div>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+
+        <div class = "card" style = "margin-top: 6px; background: var(--bg-alt); border-color: var(--border);">
+            <div class = "header" style = "margin-bottom: 8px">
+                <div>
+                    <h1 class = "title" style = "font-size: 1rem;">Member Work Items</h1>
+                    <p class = "muted">Workers are populated from selected group. You can alter each worker's session times before saving.</p>
+                </div>
+            </div>
+
+            <div id = "member-work-items" style = "display: grid; gap: 6px;"></div>
+            <p id = "member-work-items-empty" class = "muted">Select group and at least one complete session to populate member work items.</p>
+        </div>
+
+
+        <div class = "actions" style = "margin-top: 10px">
+            <button class = "btn btn-primary" type = "submit"> {% if 'Update' in page_title %}Save Invoice{% else %} Create Invoice {% endif %} </button>
+            <a class = "btn" href = "{% url 'tracker:invoice-list' %}">Cancel</a>
+        </div>
+    </form>
+</div>
+
+{{ group_members_data|json_script:"group-members-data" }}
+<script>
+    (function () {
+        const membersData = JSON.parse(document.getElementById('group-members-data').textContent || '{}');
+        const container = document.getElementById('member-work-items');
+        const emptyState = document.getElementById('member-work-items-empty');
+
+        const groupInput = document.getElementById('id_group');
+        const s1StartInput = document.getElementById('id_session_one_start');
+        const s1EndInput = document.getElementById('id_session_one_end');
+        const s2StartInput = document.getElementById('id_session_two_start');
+        const s2EndInput = document.getElementById('id_session_two_end');
+
+        function hasCompleteSession(startInput, endInput) {
+            return Boolean(startInput.value && endInput.value);
+        }
+
+        function canPopulateMembers() {
+            if (!groupInput.value) {
+                return false;
+            }
+            return hasCompleteSession(s1StartInput, s1EndInput) || hasCompleteSession(s2StartInput, s2EndInput);
+        }
+
+        function removeMemberRow(button) {
+            const row = button.closest('[data-member-row="1"]');
+            if (row) {
+                row.remove();
+                if (!container.children.length) {
+                    emptyState.style.display = 'block';
+                }
+            }
+        }
+
+        function createMemberRow(member) {
+            const row = document.createElement('div');
+            row.setAttribute('data-member-row', '1');
+            row.style.display = 'grid';
+            row.style.gridTemplateColumns = 'minmax(180px, 1fr) repeat(4, minmax(115px, 1fr)) auto';
+            row.style.gap = '6px';
+            row.style.alignItems = 'center';
+            row.style.padding = '6px';
+            row.style.border = '1px solid var(--border)';
+            row.style.borderRadius = '7px';
+            row.style.background = 'var(--surface)';
+
+            const defaultS1Start = s1StartInput.value || '';
+            const defaultS1End = s1EndInput.value || '';
+            const defaultS2Start = s2StartInput.value || '';
+            const defaultS2End = s2EndInput.value || '';
+
+            row.innerHTML = `
+            <div>
+                <strong style = "font-size: 0.9rem;"></strong>
+                <input type = "hidden" name = "member_worker_ids[]">
+            </div>
+            <div class = "field" style = "margin-bottom: 0;">
+                <label style = "font-size: 0.76rem; margin-bottom: 2px;">S1 Start</label>
+                <input type = "time" name = "member_session_one_start[]">
+            </div>
+            <div class = "field" style = "margin-bottom: 0;">
+                <label style = "font-size: 0.76rem; margin-bottom: 2px;">S1 End</label>
+                <input type = "time" name = "member_session_one_end[]">
+            </div>
+            <div class = "field" style = "margin-bottom: 0;">
+                <label style = "font-size: 0.76rem; margin-bottom: 2px;">S2 Start</label>
+                <input type = "time" name = "member_session_two_start[]">
+            </div>
+            <div class = "field" style = "margin-bottom: 0;">
+                <label style = "font-size: 0.76rem; margin-bottom: 2px;">S2 End</label>
+                <input type = "time" name = "member_session_two_end[]">
+            </div>
+            <button type = "button" class = "btn btn-danger btn-compact">Remove</button>
+            `;
+
+            row.querySelector('strong').textContent = member.label;
+            row.querySelector('input[type="hidden"]').value = member.id;
+            [defaultS1Start, defaultS1End, defaultS2Start, defaultS2End].forEach(function (value, index) {
+                row.querySelectorAll('input[type="time"]')[index].value = value;
+            });
+
+            row.querySelector('button').addEventListener('click', function () {
+                removeMemberRow(this);
+            });
+
+            return row;
+        }
+
+    function repopulateMembers() {
+        if (!canPopulateMembers()) {
+            container.innerHTML = '' ;
+            emptyState.style.display = 'block';
+            return;
+        }
+
+        const members = membersData[groupInput.value] || [];
+        container.innerHTML = '' ;
+
+        members.forEach(function (member) {
+           container.appendChild(createMemberRow(member))
+        });
+
+        emptyState.style.display = members.length ? 'none' : 'block';
+    }
+
+    [groupInput, s1StartInput, s1EndInput, s2StartInput, s2EndInput].forEach(function (input) {
+       input.addEventListener('change', repopulateMembers);
+    });
+
+    repopulateMembers();
+    })();
+
+</script>
+{% endblock %}

@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block title %} Consumables {% endblock %}
+
+{% block content %}
+<style>
+    .payment-history-row {display: none}
+    .payment-history-row.open {display: table-row}
+</style>
+
+<div class = "header">
+    <div>
+        <h1 class = "title">Consumables</h1>
+        <p class = "muted">Track petrol, machine spares, and other recurring consumable payments.</p>
+    </div>
+    <a class = "btn" href = "{% url 'tracker:consumable-create' %}">Add Consumable</a>
+</div>
+
+<div class = "card">
+    <div class = "table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th></th>
+                    <th>Date</th>
+                    <th>Payment Category</th>
+                    <th>Vendor Name</th>
+                    <th>Amount</th>
+                    <th>Paid</th>
+                    <th>Outstanding</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in consumable_rows %}
+                {% with consumable=row.consumable %}
+                <tr>
+                    <td style = "width: 28px; text-align: center;">
+                        {% if row.payments %}
+                        <button type = "button"
+                            style = "background: none; border: none; cursor: pointer; color: var(--muted); font-size: 0.85rem; padding: 0;line-height: 1;"
+                            onclick = "toggleHistory(this, 'hist-{{ consumable.pk }}')"
+                            title = "Show payment history"
+                            aria-label = "Toggle payment history">&#9654;
+                        </button>
+                        {% endif %}
+                    </td>
+                    <td>{{ consumable.date }}</td>
+                    <td>{{ consumable.get_payment_category_display }}</td>
+                    <td>{{ consumable.vendor_name }}</td>
+                    <td>{{ consumable.amount }}</td>
+                    <td>{{ row.total_paid }}</td>
+                    <td><span {% if row.balance < 0 %}class = "text-negative"{% endif %}>{{ row.balance }}</span></td>
+                    <td>
+                        <a class = "btn btn-compact" href = "{% url 'tracker:consumable-update' consumable.pk %}">Edit</a>
+                        <a class = "btn btn-compact" href = "{% url 'tracker:consumable-payment' consumable.pk %}">Record Payment</a>
+                    </td>
+                </tr>
+                {% if row.payments %}
+                <tr id = "hist-{{ consumable.pk }}" class = "payment-history-row">
+                    <td colspan = "8" style = "padding: 0 0 6px 32px; background: var(--bg-alt);">
+                        <table style = "width: 100%; border-collapse: collapse; font-size: 0.85rem;">
+                            <thead>
+                                <tr>
+                                    <th style = "text-align: left; padding: 4px 8px; color: var(--muted); font-weight: 600;">Payment Date</th>
+                                    <th style = "text-align: left; padding: 4px 8px; color: var(--muted); font-weight: 600;">Amount</th>
+                                    <th style = "text-align: left; padding: 4px 8px; color: var(--muted); font-weight: 600;">Remark</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for payment in row.payments %}
+                                <tr>
+                                    <td style = "padding: 3px 8px"> {{ payment.payment_date }}</td>
+                                    <td style = "padding: 3px 8px"> {{ payment.amount }}</td>
+                                    <td style = "padding: 3px 8px"> {{ payment.remark }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </td>
+                </tr>
+                {% endif %}
+                {% endwith %}
+                {% empty %}
+                <tr>
+                    <td colspan = "8" class = "muted">No consumable entries found.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+<script>
+    function toggleHistory(btn, rowId) {
+        const row = document.getElementById(rowId);
+        if (!row) return;
+        const open = row.classList.toggle('open');
+        btn.innerHTML = open ? '&#9660;' : "&#9654;";
+    }
+</script>
+{% endblock %}

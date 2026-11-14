@@ -1,0 +1,19 @@
+{% extends "admin/base_site.html" %}
+
+{% block content %}
+<div id = "content-main">
+    <h1>Bulk Load Data</h1>
+    <p>Upload a json dump to import data into the application</p>
+    <form method="post" enctype="multipart/form-data" style="margin-top: 16px;">
+        {% csrf_token %}
+        <div style = "margin-bottom: 12px;">
+            <label for = "id_json_file" style = "display: block; margin-bottom: 6px; font-weight: 600;">JSON FIle</label>
+            <input id = "id_json_file" type = "file" name = "json_file" accept = "application/json,.json" required>
+        </div>
+        <div>
+            <button type = "submit" class = "default">Import Data</button>
+            <a href = "{% url 'admin:index' %}">Cancel></a>
+        </div>
+    </form>
+</div>
+{% endblock %}

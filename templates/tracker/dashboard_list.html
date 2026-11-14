@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %} Dashboard {% endblock %}
+
+{% block content %}
+
+
+<div class = "header">
+    <div>
+        <h1 class = "title">Dashboard</h1>
+        <p class = "muted">Quick operational and financial snapshot</p>
+    </div>
+</div>
+
+<div class = "card" style = "margin-bottom: 12px;">
+    <h2 style = "margin-top: 0; font-size: 1.05rem;">Operations Overview</h2>
+    <div class = "row" style = "margin-bottom: 0;">
+        <div class = "card">
+            <div class = "muted">Total Clients</div>
+            <div style = "font-size: 1.5rem; font-weight: 700; margin-top: 6px;"> {{ total_clients }}</div>
+        </div>
+        <div class = "card">
+            <div class = "muted">Total Workers</div>
+            <div style = "font-size: 1.5rem; font-weight: 700; margin-top: 6px;"> {{ total_workers }}</div>
+        </div>
+        <div class = "card">
+            <div class = "muted">Total Machines</div>
+            <div style = "font-size: 1.5rem; font-weight: 700; margin-top: 6px;"> {{ total_machines }}</div>
+        </div>
+        <div class = "card">
+            <div class = "muted">Pending Clients in Queue</div>
+            <div style = "font-size: 1.5rem; font-weight: 700; margin-top: 6px;"> {{ pending_queue_items }}</div>
+        </div>
+    </div>
+</div>
+
+<div class = "card" style = "margin-bottom: 12px;">
+    <h2 style = "margin-top: 0; font-size: 1.05rem;">Pending Receivables and Payables</h2>
+    <div class = "row" style = "margin-bottom: 0;">
+        <div class = "card">
+            <div class = "muted">Pending Receivables (Clients)</div>
+            <div style = "font-size: 1.5rem; font-weight: 700; margin-top: 6px;"> {{ pending_receivables_clients }}</div>
+        </div>
+        <div class = "card">
+            <div class = "muted">Total Pending Payables</div>
+            <div style = "font-size: 1.5rem; font-weight: 700; margin-top: 6px;"> {{ total_pending_payables }}</div>
+        </div>
+    </div>
+
+    <div class = "table-wrap" style = "margin-top: 12px;">
+        <table>
+            <thead>
+                <tr>
+                    <th>Category</th>
+                    <th>Pending Amount</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>Workers</td>
+                    <td>{{pending_payables_workers}}</td>
+                </tr>
+                <tr>
+                    <td>Clients</td>
+                    <td>{{pending_payables_clients}}</td>
+                </tr>
+                <tr>
+                    <td>Consumables</td>
+                    <td>{{pending_payables_consumables}}</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+

@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %} Groups {% endblock %}
+
+{% block content %}
+
+<div class = "header">
+    <div>
+        <h1 class = "title">Groups</h1>
+        <p class = "muted">Manage groups and assign workers as members.</p>
+    </div>
+    <a class = "btn" href = "{% url 'tracker:group-create' %}">Add Group</a>
+</div>
+
+{% for group in groups %}
+<section class = "card" style = "margin-bottom: 10px;">
+    <div class = "header" style = "margin-bottom: 8px;">
+        <div>
+            <h2 class = "title" style = "font-size: 1.05rem;"> {{ group.name }}</h2>
+            <p class = "muted">Members in this group</p>
+        </div>
+        <a class = "btn btn-compact" href = "{% url 'tracker:group-update' group.pk %}">Edit Group</a>
+    </div>
+
+    {% if group.primary_workers.all %}
+    <div style = "display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px;">
+        {% for member in group.primary_workers.all %}
+        <div style = "display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 7px; background: var(--bg-alt);">
+            <span style = "font-size: 0.9rem;"> {{ member.worker_id }} - {{ member.name }}</span>
+            <a class = "btn btn-compact" style = "font-size: 0.9rem;" href = "{% url 'tracker:worker-update' member.pk %}">Edit Worker</a>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+</section>
+{% empty %}
+<div class = "card">
+    <p class = "muted">No groups found.</p>
+</div>
+{% endfor %}
+{% endblock %}

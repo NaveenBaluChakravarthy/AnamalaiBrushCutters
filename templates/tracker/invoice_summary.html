@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block title %} Invoice Summary{% endblock %}
+
+{% block content %}
+
+<style>
+    .invoice-sheet {
+        max-width: 980px;
+        margin: 0 auto;
+    }
+    .invoice-meta {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+        margin-bottom: 10px;
+    }
+    .invoice-meta-card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 2px;
+    }
+    .invoice-meta-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px 14px;
+    }
+    .invoice-label {
+        color: var(--muted);
+        font-size: 0.8rem;
+        margin-bottom: 2px;
+    }
+    .invoice-value {
+        font-size: 0.95rem;
+        font-weight: 600;
+    }
+
+    @media print {
+        .no-print {
+            display: none !important;
+        }
+        .sidebar,
+        .topbar {
+            display: none !important;
+        }
+        .shell {
+            display: block;
+        }
+        .main {
+            padding: 0;
+        }
+        .card {
+            box-shadow: none;
+            border-color: #CFD8D3;
+            background: #FFFFFF;
+            color: #111111;
+        }
+
+        body,
+        table,
+        th,
+        td,
+        .invoice-label,
+        .invoice-value,
+        .muted,
+        .title {
+            color: #111111 !important;
+        }
+
+        th {
+            background: #F2F5F3 !important;
+        }
+
+        .invoice-meta-card {
+            border-color: #CFD8D3;
+            background: #FFFFFF;
+        }
+    }
+
+    @media (max-width: 840px) {
+        .invoice-meta-grid {
+            grid-template-columns: 1fr;
+        }
+    }
+</style>
+
+<div class = "invoice-sheet">
+    <div class = "header no-print">
+        <div>
+            <h1 class = "title">Invoice Summary</h1>
+            <p class = "muted">Printable breakdown by worker and work sessions</p>
+        </div>
+        <div class = "actions">
+            <a class = "btn" href = "{% url 'tracker:invoice-list' }%">Back to Invoice</a>
+            <button class = "btn btn-primary" type = "button" onclick = "window.print()">Print</button>
+        </div>
+    </div>
+
+    <div class = "card" style = "margin-bottom: 10px; padding: 14px;">
+
+    </div>
+
+</div>

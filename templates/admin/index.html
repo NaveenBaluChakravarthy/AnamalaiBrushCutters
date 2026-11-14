@@ -1,0 +1,34 @@
+{% extends "admin/index.html" %}
+
+{% block content %}
+{{ block.super }}
+
+<div class = "app-tracker module" style = "margin-top: 16px;">
+    <table>
+        <caption>
+            <a href = "{% url 'admin:export-all-data' %}">Download all data</a>
+        </caption>
+        <tbody>
+            <tr>
+                <th scope = "row">Full database export</th>
+                <td>
+                    <a href = "{% url 'admin:export-all-data' %}">Export Now</a>
+                </td>
+            </tr>
+            <tr>
+                <th scope = "row">Bulk Import from JSON</th>
+                <td>
+                    <a href = "{% url 'admin:import-all-data' %}">Import Now</a>
+                </td>
+            </tr>
+            <tr>
+                <th scope = "row">Delete all data except users</th>
+                <td>
+                    <a href = "{% url 'admin:purge-all-data' %}">Delete All</a>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+</div>
+
+{% endblock %}

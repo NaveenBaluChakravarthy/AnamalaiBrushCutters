@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset = "UTF-8">
+    <meta name = "viewport" content = "width=device.width, initial-scale=1.0">
+    <title>{% block title %}Work Tracker {% endblock %}</title>
+    <style>
+        :root {
+            --bg: #17191D;
+            --bg-alt: #1D2026;
+            --surface: #252A33;
+            --surface-2: #2F3642;
+            --ink: #F1F3F7;
+            --muted: #B8BECA;
+            --accent: #5F6B80;
+            --accent-2: #73819A;
+            --border: #3A4250;
+            --danger: #EF8F8F;
+            --warning: #F3C677;
+            --ok: #9FE3B8;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+            background: radial-gradient(circle at top left, #323844, var(--bg) 45%);
+            color: var(--ink);
+        }
+
+        .shell {
+            min-height: 100vh;
+            display: grid;
+            grid-template-columns: 220px minmax(0, 1fr);
+            gap: 0;
+        }
+
+        .sidebar {
+            background: var(--bg);
+            border-right: 1px solid var(--border);
+            padding: 16px 12px;
+        }
+
+        .brand {
+            font-size: 1rem;
+            font-weight: 700;
+            margin-bottom: 14px;
+        }
+
+        .nav {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+
+        .tab-link {
+            display: block;
+            border: 1px solid transparent;
+            border-radius: 8px;
+            padding: 8px 10px;
+            color: var(--ink);
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 0.92rem;
+            background: transparent;
+        }
+
+        .tab-link:hover {
+            border-color: var(--border);
+            background: rgba(255, 255, 155, 0.04);
+        }
+
+        .tab-link:active {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: #FFFFFF;
+        }
+
+        .main {
+            padding: 16px;
+        }
+
+
+        .topbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 12px;
+        }
+
+        .title {
+            margin: 0;
+            font-size: 1.3rem;
+        }
+
+        .btn {
+            display: inline-block;
+            padding: 8px 12px;
+            border-radius: 7px;
+            border: 1px solid var(--border);
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 0.88rem;
+            line-height: 1.15;
+            color: var(--ink);
+            background: var(--surface);
+        }
+
+        .btn-primary {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: #FFFFFF;
+        }
+
+        .btn-primary:hover {
+            background: var(--accent-2);
+        }
+
+        .btn-danger {
+            background: #5B2B2B;
+            border-color: #7A3A3A;
+            color: #FFE1E1;
+        }
+
+        .btn-danger:hover {
+            background: #714040;
+        }
+
+        .btn-compact {
+            padding: 5px 8px;
+            font-size: 0.8rem;
+            border-radius: 6px;
+        }
+
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 10px;
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.18);
+        }
+
+        .muted {
+            color: var(--muted);
+            font-size: 0.9rem;
+            margin: 4px 0 0;
+        }
+
+        .table-wrap {
+            overflow-x: auto;
+            border-radius: 8px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 6px;
+            font-size: 0.88rem;
+        }
+
+        th,
+        td {
+            padding: 7px 8px;
+            border-bottom: 1px solid var(--border);
+            text-align: left;
+            vertical-align: middle;
+            white-space: nowrap;
+        }
+
+        th {
+            background: var(--surface-2);
+            font-weight: 700;
+            letter-spacing: 0.01em;
+            position: sticky;
+            top: 0;
+            z-index: 1;
+        }
+
+        .row {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 3px 10px;
+            border-radius: 999px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            background: #3c4454;
+        }
+
+        .status-done {
+            background: #334A3D;
+            color: #D1F0DC
+        }
+
+        .status-blocked {
+            background: #5B2B2B;
+            color: #FFD4D4;
+        }
+
+        .status-in_progress {
+            background: #594F34;
+            color: #FFE5AD;
+        }
+
+        .text-negative {
+            color: #FF7D7D !important;
+            font-weight: 700;
+        }
+
+        form .field {
+            margin-bottom: 8px;
+        }
+
+        label {
+            display: inline-block;
+            font-weight: 600;
+            margin-bottom: 4px;
+            font-size: 0.88rem;
+        }
+
+        input,
+        textarea,
+        select,
+        input[type = "file"] {
+            width: 100%;
+            padding: 8px 9px;
+            border: 1px solid var(--border);
+            border-radius: 7px;
+            font-size: 0.9rem;
+            font-family: inherit;
+            background: var(--bg-alt);
+            color: var(--ink);
+        }
+
+        .actions {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .inline-form {
+            margin: 0;
+        }
+
+        .inline-form button {
+            cursor: pointer;
+        }
+
+        @media (max-width: 840px) {
+            .shell {
+                grid-template-columns: 1fr;
+            }
+
+            .sidebar {
+                border-right: none;
+                border-bottom: 1px solid var(--border);
+            }
+
+            .nav {
+                flex-direction: row;
+                flex-wrap: wrap;
+            }
+
+            .row {
+                grid-template-columns: 1fr;
+            }
+
+            .header {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class = "shell">
+        <aside class = "sidebar">
+            <div class = "brand">Anamalai Brush Cutters</div>
+            {% if user.is_authenticated %}
+            <nav class = "nav">
+                {% for tab in navigation_tabs %}
+                <a class = "tab-link {% if tab.is_active %}active{% endif %}" href = "{{ tab.url }}"> {{tab.label}}</a>
+                {% endfor %}
+            </nav>
+            {% endif %}
+        </aside>
+
+        <main class = "main">
+            <div class = "topbar">
+                {% if user.is_authenticated%}
+                <span class = "muted">Signed in as {{ user.username }} </span>
+                <form class = "inline-form" method = "post" action = "{% url 'logout' %}">
+                    {% csrf_token %}
+                    <button class = "btn" type = "submit">Logout</button>
+                </form>
+                {% endif %}
+            </div>
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+</body>
+</html>

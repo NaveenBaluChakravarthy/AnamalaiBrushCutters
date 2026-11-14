@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %} Machines {% endblock %}
+
+{% block content %}
+
+<div class = "header">
+    <div>
+        <h1 class = "title">Machines</h1>
+        <p class = "muted">Manage machine make, model and chassis details.</p>
+    </div>
+    <a class = "btn" href = "{% url 'tracker:machine-create' %}">Add Machine</a>
+</div>
+
+<div class = "card">
+    <div class = "table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Machine ID</th>
+                    <th>Make</th>
+                    <th>Model</th>
+                    <th>Chassis Number</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for machine in machines %}
+                <tr>
+                    <td><strong>{{ machine.machine_id }}</strong></td>
+                    <td> {{ machine.make }}</td>
+                    <td> {{ machine.model }}</td>
+                    <td> {{ machine.chassis_number }}</td>
+                    <td>
+                        <a class = "btn btn-compact" href = "{% url 'tracker:machine-update' machine.pk %}">Edit</a>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan = "5" class = "muted">No machines found</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

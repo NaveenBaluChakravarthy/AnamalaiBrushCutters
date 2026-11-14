@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %} Queue {% endblock %}
+
+{% block content %}
+
+<div class = "header">
+    <div>
+        <h1 class = "title">Queue</h1>
+        <p class = "muted">Record queue entries and process them in first come first served order.</p>
+    </div>
+</div>
+
+<div class = "card" style = "max-width: 720px; margin-bottom: 12px">
+    <form method = "post">
+        {% csrf_token %}
+        {% for field in form %}
+        <div class = "field">
+            <label for = "{{ field.id_for_label }}"> {{ field.label}} </label>
+            {{ field }}
+            {% if field.errors %}
+            <div style = "color: #FFD4D4; margin-top: 2px; font-size: 0.84rem;">{{ field.errors|striptags }}</div>
+            {% endif %}
+        </div>
+        {% endfor %}
+
+        <div class = "actions" style = "margin-top: 10px">
+            <button class = "btn btn-primary" type = "submit">Add to Queue</button>
+        </div>
+    </form>
+</div>
+
+<div class = "card">
+    <div class = "header" style = "margin-bottom: 4px;">
+        <h2 class = "title" style = "font-size: 1.05 rem;">Priority Queue</h2>
+    </div>
+    <div class = "table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Time</th>
+                    <th>Customer</th>
+                    <th>Phone Number</th>
+                    <th>Farm Size</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for queue_entry in queue_entries %}
+                <tr>
+                    <td><strong>{{ queue_entry.time }}</strong></td>
+                    <td> {{ queue_entry.customer }}</td>
+                    <td> {{ queue_entry.phone_number }}</td>
+                    <td> {{ queue_entry.farm_size }}</td>
+                    <td>
+                        <div class = "actions">
+                            <a class = "btn btn-compact" href = "{% url 'tracker:queue-update' queue_entry.pk %}">Edit</a>
+                            <form method = "post" action = "{% url 'tracker:queue-delete' queue_entry.pk %}" class = "inline-form">
+                                {% csrf_token %}
+                                <button class = "btn btn-compact btn-danger" type = "submit">Delete</button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan = "5" class = "muted">No queue entries found</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,47 @@
+from django.db.models import Q
+from django.shortcuts import get_object_or_404, redirect, render
+
+from ..forms import WorkerForm
+from ..models import Worker
+from .base import OwnerScopedCrudTab, TabDefinition
+
+
+class WorkersTab(OwnerScopedCrudTab):
+    definition = TabDefinition(
+        label = 'Workers',
+        route_name = 'tracker:worker-list',
+        active_route_names = ('worker-list', 'worker-create', 'worker-update')
+    )
+
+    model = Worker
+    form_class = WorkerForm
+    list_template = 'tracker/worker_list.html'
+    form_template = 'tracker/worker_form.html'
+    list_context_name = 'workers'
+    create_title = 'Add Worker'
+    update_title = 'Update Worker'
+
+    def get_queryset(self, request):
+        queryset = super().get_queryset(request).select_related('group')
+        search_query = request.GET.get('q', '').strip()
+        if search_query:
+            queryset = queryset.filter(
+                Q(worker_id__icontains = search_query) |
+                Q(name__icontains = search_query) |
+                Q(group__name__icontains = search_query) |
+                Q(machine_number__icontains = search_query) |
+                Q(phone_number__icontains = search_query)
+            )
+        return queryset
+
+    def get_list_context(self, request):
+        context = super().get_list_context(request)
+        context['search_query'] = request.GET.get('q', '').strip()
+        return context
+
+    def get_form_kwargs(self, request, instance = None):
+        kwargs = super().get_form_kwargs(request, instance)
+        kwargs['user'] = request.user
+        return kwargs
+
+

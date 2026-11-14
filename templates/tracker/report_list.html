@@ -1,0 +1,346 @@
+{% extends "base.html" %}
+{% block title %} Reports {% endblock %}
+
+{% block content %}
+<style>
+    @media print {
+        .no-print {
+            display: none !important;
+        }
+
+        .sidebar {
+            display: none !important;
+        }
+
+        .shell {
+            display: block;
+        }
+
+        .main {
+            padding: 0;
+        }
+
+        .card {
+            box-shadow: none;
+            border-color: #CFD8D3;
+            background: #FFFFFF;
+            color: #111111;
+        }
+
+        body,
+        table,
+        th,
+        td,
+        .muted,
+        .title {
+            color: #111111 !important;
+        }
+
+        th {
+            background: #F2F5F3 !important;
+        }
+    }
+</style>
+
+<div class = "header">
+    <div>
+        <h1 class = "title">Reports</h1>
+        <p class = "muted">Review invoice backed details by client or worker.</p>
+    </div>
+    <button class = "btn no-print" onclick = "window.print()">Print Report</button>
+</div>
+
+<div class = "card no-print" style = "margin-bottom: 10px">
+    <div class = "actions" style = "margin-bottom: 10px;">
+        <a class = "btn {% if section == 'client' %}btn-primary{% endif %}" href="{% url 'tracker:report-list' %}?section=client">Client</a>
+        <a class = "btn {% if section == 'worker' %}btn-primary{% endif %}" href="{% url 'tracker:report-list' %}?section=worker">Worker</a>
+        <a class = "btn {% if section == 'day' %}btn-primary{% endif %}" href="{% url 'tracker:report-list' %}?section=day">Day</a>
+    </div>
+
+    {% if section == 'client' %}
+    <form method = "get" class = "actions" style = "align-items: flex-end; gap: 10px;">
+        <input type = "hidden" name = "section" value = "client">
+        <div class = "field" style = "min-width: 280px; margin-bottom: 0;">
+            <label for = "id_client_id">Client</label>
+            <select name = "clientid" id = "id_client_id">
+                <option value = "">Select a client</option>
+                {% for client in clients %}
+                <option value = "{{ client.pk }}" {% if selected_client and selected_client.pk == client.pk %}selected{% endif %}> {{ client.client_id }} - {{ client.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <button class = "btn btn-primary" type = "submit">Load Client Report</button>
+    </form>
+    {% endif %}
+
+    {% if section == 'worker' %}
+    <form method = "get" class = "actions" style = "align-items: flex-end; gap: 10px;">
+        <input type = "hidden" name = "section" value = "worker">
+        <div class = "field" style = "min-width: 280px; margin-bottom: 0;">
+            <label for = "id_worker_id">Worker</label>
+            <select name = "worker_id" id = "id_worker_id">
+                <option value = "">Select a worker</option>
+                {% for worker in workers %}
+                <option value = "{{ worker.pk }}" {% if selected_worker and selected_worker.pk == worker.pk %}selected{% endif %}> {{ worker.worker_id }} - {{ worker.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <button class = "btn btn-primary" type = "submit">Load Worker Report</button>
+    </form>
+    {% endif %}
+
+
+    {% if section == 'day' %}
+    <form method = "get" class = "actions" style = "align-items: flex-end; gap: 10px;">
+        <input type = "hidden" name = "section" value = "day">
+        <div class = "field" style = "margin-bottom: 0;">
+            <label for = "id_start_date">Start Date</label>
+            <input type = "date" name = "start_date" id = "id_start_date" value = "{{ day_start_date }}">
+        </div>
+        <div class = "field" style = "margin-bottom: 0;">
+            <label for = "id_end_date">End Date</label>
+            <input type = "date" name = "end_date" id = "id_end_date" value = "{{ day_end_date }}">
+        </div>        
+        <button class = "btn btn-primary" type = "submit">Load Day Report</button>
+    </form>
+    {% endif %}    
+</div>
+
+{% if section == 'client' %}
+<div class = "card">
+    {% if selected_client %}
+    <div class = "header" style = "margin-bottom: 8px; align-items: flex-start;">
+        <div>
+            <h2 class = "title" style = "font-size: 1.05rem;">Client Report: {{ selected_client.client_id }} - {{ selected_client.name }}</h2>
+            <p class = "muted">Phone: {{ selected_client.phone }} | Area: {{ selected_client.area }}</p>
+        </div>        
+    </div>
+
+    <div class = "row" style = "grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 10px;">
+        <div class = "card" style = "padding: 8px;">
+            <p class = "muted" style = "margin: 0 0 4px 0;">Total Hours Worked</p>
+            <strong> {{ client_totals.total_hours }}</strong>
+        </div>
+        <div class = "card" style = "padding: 8px;">
+            <p class = "muted" style = "margin: 0 0 4px 0;">Hourly Rate</p>
+            <strong>
+                {% if client_totals.hourly_rates %}
+                 {{ client_totals.hourly_rates|join:", " }}
+                {% else %}
+                  -
+                {% endif %}
+
+            </strong>
+        </div>
+        <div class = "card" style = "padding: 8px;">
+            <p class = "muted" style = "margin: 0 0 4px 0;">Total Charges</p>
+            <strong> {{ client_totals.total_charges }} </strong>
+        </div>
+    </div>
+
+    <div class = "table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Invoice #</th>
+                    <th>Date</th>
+                    <th>Group</th>
+                    <th>Total Hours</th>
+                    <th>Hourly Rate</th>
+                    <th>Transport</th>
+                    <th>Adjustments</th>
+                    <th>Labor Total</th>
+                    <th>Grand Total</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in client_invoices %}
+                <tr>
+                    <td>#{{ row.invoice.pk }}</td>
+                    <td>{{ row.invoice.date }}</td>
+                    <td>{{ row.invoice.group.name }}</td>
+                    <td>{{ row.total_hours }}</td>
+                    <td>{{ row.client_hourly_rate }}</td>
+                    <td>{{ row.transport_charges }}</td>
+                    <td>{{ row.adjustments }}</td>
+                    <td>{{ row.labor_total }}</td>
+                    <td>{{ row.grand_total }}</td>
+                </tr>
+                <tr>
+                    <td colspan = "9" style = "background: var(--bg-alt);">
+                        <strong>Members: </strong>
+                        {% for member in row.invoice.member_work_items.all %}
+                        <span style = "margin-left: 8px;"> {{ member.worker.worker_id }} - {{ member.worker.name }} ({{ member.session_one_start }} - {{ member.session_one_end }}, {{ member.session_two_start }} - {{ member.session_two_end }}, client_rate {{ member.hourly_rate }})</span>
+                        {% empty %}
+                        <span class = "muted" style = "margin-left: 8px;">No members</span>
+                        {% endfor %}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan = "9" class = "muted">No invoices found for this client</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class = "muted">Please select a client to view the report.</p>
+    {% endif %}
+</div>
+{% endif %}
+
+
+{% if section == 'worker' %}
+<div class = "card">
+    {% if selected_worker %}
+    <div class = "header" style = "margin-bottom: 8px; align-items: flex-start;">
+        <div>
+            <h2 class = "title" style = "font-size: 1.05rem;">Worker Report: {{ selected_worker.worker_id }} - {{ selected_worker.name }}</h2>
+            <p class = "muted">Current Group: {% if selected_worker.group %}{{ selected_worker.group.name }}{% else %}-{% endif %}</p>
+        </div>        
+    </div>
+
+    <div class = "table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Worker ID</th>
+                    <th>Name</th>
+                    <th>Date</th>
+                    <th>Client</th>
+                    <th>Group</th>                    
+                    <th>Hours</th>
+                    <th>Hourly Wage</th>
+                    <th>Earnings</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in worker_items %}
+                <tr>
+                    <td>{{ item.worker.worker_id }}</td>
+                    <td>{{ item.worker.name }}</td>
+                    <td>{{ item.work_date }}</td>
+                    <td>{{ item.invoice.client.client_id }} - {{ item.invoice.client.name }}</td>
+                    <td>{{ item.invoice.group.name }}</td>
+                    <td>{{ item.total_hours|floatformat:2 }}</td>
+                    <td>{{ item.worker_hourly_wage|default:'-' }}</td>
+                    <td>{{ item.worker_earnings }}</td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan = "8" class = "muted">No work items found for this worker</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    
+    <div class = "header" style = "margin: 10px 0 6px 0;">
+        <h3 class = "title" style = "font-size: 1rem; margin: 0;">Payments made</h3>
+    </div>
+    <div class = "table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Amount</th>
+                    <th>Remark</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for payment in worker_payments %}
+                <tr>
+                    <td>{{ payment.payment_date }}</td>
+                    <td>{{ payment.amount }}</td>
+                    <td>{{ payment.remark|default:"-" }}</td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan = "3" class = "muted">No payments found for this worker</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <div class = "row" style = "grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 10px;">
+        <div class = "card" style = "padding: 8px;">
+            <p class = "muted" style = "margin: 0 0 4px 0;">Total Earnings</p>
+            <strong> {{ worker_totals.total_earnings }}</strong>
+        </div>
+        <div class = "card" style = "padding: 8px;">
+            <p class = "muted" style = "margin: 0 0 4px 0;">Total Payments</p>
+            <strong> {{ worker_totals.total_payments }} </strong>
+        </div>
+        <div class = "card" style = "padding: 8px;">
+            <p class = "muted" style = "margin: 0 0 4px 0;">Net Balance</p>
+            <strong {% if worker_totals.net_balance < 0 %} class = "text-negative"{% endif %}> {{ worker_totals.net_balance }} </strong>
+        </div>
+    </div>
+    {% else %}
+    <p class = "muted">Please select a worker to view the report.</p>
+    {% endif %}
+    </div>
+{% endif %}
+
+{% if section == 'day' %}
+<div class = "card">
+    {% if day_start_date and day_end_date %}
+    <div class = "header" style = "margin-bottom: 8px; align-items: flex-start;">
+        <div>
+            <h2 class = "title" style = "font-size: 1.05rem;">Day Report: {{ day_start_date }} to {{ day_end_date }}</h2>
+        </div>        
+    </div>
+
+    <div class = "table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Type #</th>
+                    <th>Party</th>
+                    <th>Remark</th>
+                    <th>Receipt (+)</th>
+                    <th>Payment (-)</th>
+                    <th>Net Effect</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for tx in day_transactions %}
+                <tr>
+                    <td>{{ tx.date }}</td>
+                    <td>{{ tx.type }}</td>
+                    <td>{{ tx.party }}</td>
+                    <td>{{ tx.remark }}</td>
+                    <td>{{ tx.credit }}</td>
+                    <td>{{ tx.debit }}</td>
+                    <td {% if tx.net_effect < 0 %} class = "text-negative"{% endif %}>{{ tx.net_effect }}</td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan = "7" class = "muted">No transactions found in this date range</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <div class = "row" style = "grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 10px;">
+        <div class = "card" style = "padding: 8px;">
+            <p class = "muted" style = "margin: 0 0 4px 0;">Opening Balance</p>
+            <strong {% if opening_balance < 0 %} class = "text-negative"{% endif %}> {{ opening_balance }} </strong>
+        </div>
+        <div class = "card" style = "padding: 8px;">
+            <p class = "muted" style = "margin: 0 0 4px 0;">Closing Balance</p>
+            <strong {% if closing_balance < 0 %} class = "text-negative"{% endif %}> {{ closing_balance }} </strong>
+        </div>        
+    </div>
+
+    {% else %}
+    <p class = "muted">Please select a start and end date to view the report.</p>
+    {% endif %}
+
+</div>
+{% endif %}
+{% endblock %}

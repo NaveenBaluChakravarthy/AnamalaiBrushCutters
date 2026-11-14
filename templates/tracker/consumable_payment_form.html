@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+
+{% block title %}Record Consumable Payment {% endblock %}
+
+{% block content %}
+<div class = "header">
+    <div>
+        <h1 class = "title">Record Consumable Payment</h1>
+        <p class = "muted">Capture a payment against a specific consumable row.</p>
+    </div>
+    <a class = "btn" href = "{% url 'tracker:ccnsumable-list' %}">Back to Consumables</a>
+</div>
+
+<div class = "card" style = "max-width: 680px;">
+    <div class = "row" style = "grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px;">
+        <div class = "card" style = "padding: 8px;">
+            <p class = "muted" style = "margin: 0 0 4px 0;">Consumable Amount</p>
+            <strong>{{ consumable.amount }}</strong>
+        </div>
+        <div class = "card" style = "padding: 8px;">
+            <p class = "muted" style = "margin: 0 0 4px 0;">Total Paid</p>
+            <strong>{{ paid_total }}</strong>
+        </div>
+        <div class = "card" style = "padding: 8px;">
+            <p class = "muted" style = "margin: 0 0 4px 0;">Outstanding</p>
+            <strong {% if outstanding < 0 %}class = "text-negative"{% endif %}>{{ outstanding }}</strong>
+        </div>
+    </div>
+    <div style = "margin-bottom: 10px;">
+        <p class = "muted" style = "margin: 0;">{{ consumable.date }} | {{consumable.get_payment_category_display }} | {{ consumable.vendor_name }}</p>
+    </div>
+
+    <form method = "post">
+        {% csrf_token %}
+
+        {% if form.non_field_errors %}
+        <div style = "color: #FFD4D4; margin-bottom: 8px; font-size: 0.84rem;">{{ form.non_field_errors|striptags }}</div>
+        {% endif %}
+
+        {% for field in form %}
+        <div class = "field">
+            <label for = "{{ field.id_for_label }}"> {{field.label}}</label>
+            {{field}}
+            {% if field.errors %}
+            <div style = "color: #FFD4D4; margin-top: 2px; font-size: 0.84rem;">{{ field.errors|striptags }}</div>
+            {% endif %}
+        </div>
+        {% endfor %}
+
+        <div class = "actions" style = "margin-top: 10px;">
+            <button class = "btn btn-primary" type = "submit">Save Payment</button>
+            <a class = "btn" href = "{% url 'tracker:consumable-list' %}">Cancel</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

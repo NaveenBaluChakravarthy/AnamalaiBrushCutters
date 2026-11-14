@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %} Clients {% endblock %}
+
+{% block content %}
+
+<div class = "header">
+    <div>
+        <h1 class = "title">Clients</h1>
+        <p class = "muted">Manage client contact details and farm information.</p>
+    </div>
+    <a class = "btn" href = "{% url 'tracker:client-create' %}">Add Client</a>
+</div>
+
+<div class = "card">
+    <div class = "table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Client ID</th>
+                    <th>Name</th>
+                    <th>Phone</th>
+                    <th>Area</th>
+                    <th>Farm Size</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for client in clients %}
+                <tr>
+                    <td><strong>{{ client.client_id }}</strong></td>
+                    <td> {{ client.name }}</td>
+                    <td> {{ client.phone_number }}</td>
+                    <td> {{ client.area }}</td>
+                    <td> {{ client.farm_size }}</td>
+                    <td>
+                        <a class = "btn btn-compact" href = "{% url 'tracker:client-update' client.pk %}">Edit</a>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan = "6" class = "muted">No clients found</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
