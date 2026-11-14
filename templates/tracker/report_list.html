@@ -22,7 +22,7 @@
 
         .card {
             box-shadow: none;
-            border-color: #CFD8D3;
+            border-color: #D8D3DF;
             background: #FFFFFF;
             color: #111111;
         }
@@ -37,7 +37,7 @@
         }
 
         th {
-            background: #F2F5F3 !important;
+            background: #F2EFF8 !important;
         }
     }
 </style>
@@ -62,7 +62,7 @@
         <input type = "hidden" name = "section" value = "client">
         <div class = "field" style = "min-width: 280px; margin-bottom: 0;">
             <label for = "id_client_id">Client</label>
-            <select name = "clientid" id = "id_client_id">
+            <select name = "client_id" id = "id_client_id">
                 <option value = "">Select a client</option>
                 {% for client in clients %}
                 <option value = "{{ client.pk }}" {% if selected_client and selected_client.pk == client.pk %}selected{% endif %}> {{ client.client_id }} - {{ client.name }}</option>
@@ -112,7 +112,7 @@
     <div class = "header" style = "margin-bottom: 8px; align-items: flex-start;">
         <div>
             <h2 class = "title" style = "font-size: 1.05rem;">Client Report: {{ selected_client.client_id }} - {{ selected_client.name }}</h2>
-            <p class = "muted">Phone: {{ selected_client.phone }} | Area: {{ selected_client.area }}</p>
+            <p class = "muted">Phone: {{ selected_client.phone_number }} | Area: {{ selected_client.area }}</p>
         </div>        
     </div>
 
@@ -159,10 +159,10 @@
                     <td>#{{ row.invoice.pk }}</td>
                     <td>{{ row.invoice.date }}</td>
                     <td>{{ row.invoice.group.name }}</td>
-                    <td>{{ row.total_hours }}</td>
-                    <td>{{ row.client_hourly_rate }}</td>
-                    <td>{{ row.transport_charges }}</td>
-                    <td>{{ row.adjustments }}</td>
+                    <td>{{ row.invoice_total_hours }}</td>
+                    <td>{{ row.invoice.client_hourly_rate }}</td>
+                    <td>{{ row.invoice.transport_charges }}</td>
+                    <td>{{ row.invoice.adjustments }}</td>
                     <td>{{ row.labor_total }}</td>
                     <td>{{ row.grand_total }}</td>
                 </tr>

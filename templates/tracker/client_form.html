@@ -19,7 +19,7 @@
             <label for = "{{ field.id_for_label }}"> {{ field.label}} </label>
             {{ field }}
             {% if field.errors %}
-            <div style = "color: #FFD4D4; margin-top: 2px;">{{ field.errors|striptags }}</div>
+            <div style = "color: var(--danger); margin-top: 2px;">{{ field.errors|striptags }}</div>
             {% endif %}
         </div>
         {% endfor %}

@@ -23,7 +23,7 @@ class ReportTab(BaseTab):
     def list(self, request):
         section = request.GET.get('section', 'client')
         if section not in ('client', 'worker', 'day'):
-            section = client
+            section = 'client'
 
         clients = Client.objects.filter(owner = request.user).order_by('name', 'client_id')
         workers = Worker.objects.filter(owner = request.user).order_by('name', 'worker_id')
@@ -69,7 +69,10 @@ class ReportTab(BaseTab):
 
                 for invoice in invoices:
                     labor_total, grand_total = self._invoice_totals(invoice)
-                    invoice_total_hours = sum((item.hours for item in invoice.member_work_items.all()))
+                    invoice_total_hours = sum(
+                        (item.total_hours for item in invoice.member_work_items.all()),
+                        Decimal('0.00')
+                    )
 
                     client_totals['total_hours'] += invoice_total_hours
                     client_totals['total_charges'] += grand_total
@@ -133,23 +136,23 @@ class ReportTab(BaseTab):
                 consumables_base = Consumable.objects.filter(
                     owner = request.user)
                 consumable_payments_base = ConsumablePayment.objects.filter(
-                    owner = request.user).select_related('consumable')
+                    consumable__owner = request.user).select_related('consumable')
 
 
                 opening_client_receipts = sum(
-                    (payment.amount for payment in client_receipts_base.filter(payment_date__lte = start_date)),
+                    (payment.amount for payment in client_receipts_base.filter(payment_date__lt = start_date)),
                     Decimal('0.00')
                 )
                 opening_worker_payments = sum(
-                    (payment.amount for payment in worker_payments_base.filter(payment_date__lte = start_date)),
+                    (payment.amount for payment in worker_payments_base.filter(payment_date__lt = start_date)),
                     Decimal('0.00')
                 )
                 opening_consumables = sum(
-                    (payment.amount for payment in consumable_payments_base.filter(date__lte = start_date)),
+                    (consumable.amount for consumable in consumables_base.filter(date__lt = start_date)),
                     Decimal('0.00')
                 )
                 opening_consumables_payments = sum(
-                    (payment.amount for payment in consumable_payments_base.filter(payment_date__lte = start_date)),
+                    (payment.amount for payment in consumable_payments_base.filter(payment_date__lt = start_date)),
                     Decimal('0.00')
                 )
                 
@@ -218,7 +221,7 @@ class ReportTab(BaseTab):
                         {
                             'date': consumable.date,
                             'type': 'Consumable Payment',
-                            'party': f"{consumable.consumable.vendor_name}",
+                            'party': consumable.vendor_name,
                             'remark': consumable.get_payment_category_display(),
                             'debit': consumable.amount,
                             'credit': Decimal('0.00'),

@@ -1,4 +1,7 @@
 
+from decimal import Decimal
+from datetime import timedelta
+
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
@@ -8,16 +11,70 @@ from .models import (
     Client,
     ClientPayment,
     Consumable,
+    ConsumableCategory,
     ConsumablePayment,
     Group,
     Invoice,
     InvoiceMemberWorkItem,
     QueueEntry,
     Worker,
+    WorkerPayment,
 )
 
 
 class NavigationTabsTests(TestCase):
+    def test_dashboard_calculates_worker_payables(self):
+        user = get_user_model().objects.create_user(username='dashboard-test')
+        worker = Worker.objects.create(
+            owner=user,
+            name='Dashboard Worker',
+            bank_account_number='123',
+            bank_name='Test Bank',
+            bank_branch_code='001',
+            phone_number='555-0100',
+            machine_number='M-1',
+        )
+        client = Client.objects.create(
+            owner=user,
+            name='Dashboard Client',
+            phone_number='555-0101',
+            area='Test Area',
+            farm_size='1.00',
+        )
+        group = Group.objects.create(owner=user, name='Dashboard Group')
+        invoice = Invoice.objects.create(
+            owner=user,
+            date=timezone.localdate(),
+            client=client,
+            client_hourly_rate='100.00',
+            group=group,
+            transport_charges='0.00',
+        )
+        InvoiceMemberWorkItem.objects.create(
+            invoice=invoice,
+            worker=worker,
+            work_date=timezone.localdate(),
+            group_name=group.name,
+            hourly_rate='100.00',
+            worker_hourly_wage='50.00',
+            total_hours='2.0000',
+        )
+        WorkerPayment.objects.create(
+            owner=user,
+            worker=worker,
+            payment_date=timezone.localdate(),
+            amount='25.00',
+        )
+        self.client.force_login(user)
+
+        response = self.client.get(reverse('tracker:dashboard-list'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.context['pending_payables_workers'],
+            Decimal('75.00'),
+        )
+
     def test_authenticated_pages_show_all_navigation_tabs(self):
         user = get_user_model().objects.create_user(username='navigation-test')
         self.client.force_login(user)
@@ -119,6 +176,98 @@ class NavigationTabsTests(TestCase):
         response = self.client.get(reverse('tracker:invoice-list'))
 
         self.assertEqual(response.status_code, 200)
+
+    def test_invoice_summary_renders_printable_invoice_details(self):
+        user = get_user_model().objects.create_user(username='invoice-summary-test')
+        client = Client.objects.create(
+            owner=user,
+            name='Printable Client',
+            phone_number='555-0140',
+            area='Printable Area',
+            farm_size='2.00',
+        )
+        group = Group.objects.create(owner=user, name='Printable Group')
+        worker = Worker.objects.create(
+            owner=user,
+            group=group,
+            name='Printable Worker',
+            bank_account_number='123',
+            bank_name='Test Bank',
+            bank_branch_code='001',
+            phone_number='555-0141',
+            machine_number='M-6',
+        )
+        invoice = Invoice.objects.create(
+            owner=user,
+            date=timezone.localdate(),
+            client=client,
+            client_hourly_rate='100.00',
+            group=group,
+            session_one_start='09:00',
+            session_one_end='11:00',
+            transport_charges='25.00',
+            adjustments='-5.00',
+        )
+        InvoiceMemberWorkItem.objects.create(
+            invoice=invoice,
+            worker=worker,
+            work_date=invoice.date,
+            group_name=group.name,
+            hourly_rate='100.00',
+            worker_hourly_wage='20.00',
+            session_one_start='09:00',
+            session_one_end='11:00',
+            total_hours='2.0000',
+        )
+        self.client.force_login(user)
+
+        response = self.client.get(reverse('tracker:invoice-summary', args=[invoice.pk]))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Printable Client')
+        self.assertContains(response, 'Printable Worker')
+        self.assertContains(response, 'Grand total')
+        self.assertContains(response, '220.00')
+        self.assertContains(response, 'window.print()')
+        self.assertContains(response, '@media print')
+
+    def test_worker_summary_shows_id_and_records_payment(self):
+        user = get_user_model().objects.create_user(username='worker-summary-payment-test')
+        worker = Worker.objects.create(
+            owner=user,
+            name='Summary Payment Worker',
+            hourly_wage='20.00',
+            bank_account_number='123',
+            bank_name='Test Bank',
+            bank_branch_code='001',
+            phone_number='555-0142',
+            machine_number='M-7',
+        )
+        self.client.force_login(user)
+
+        list_response = self.client.get(reverse('tracker:worker-summary-list'))
+        payment_url = reverse('tracker:worker-summary-payment', args=[worker.pk])
+        form_response = self.client.get(payment_url)
+
+        self.assertEqual(list_response.status_code, 200)
+        self.assertContains(list_response, worker.worker_id)
+        self.assertContains(list_response, payment_url)
+        self.assertEqual(form_response.status_code, 200)
+        self.assertContains(form_response, 'Record Worker Payment')
+
+        response = self.client.post(
+            payment_url,
+            {
+                'payment_date': timezone.localdate().isoformat(),
+                'amount': '25.00',
+                'remark': 'Test payment',
+            },
+        )
+
+        self.assertRedirects(response, reverse('tracker:worker-summary-list'))
+        payment = WorkerPayment.objects.get(worker=worker)
+        self.assertEqual(payment.amount, Decimal('25.00'))
+        self.assertEqual(payment.owner, user)
 
     def test_invoice_list_renders_client_payments(self):
         user = get_user_model().objects.create_user(username='invoice-payment-list-test')
@@ -224,6 +373,258 @@ class NavigationTabsTests(TestCase):
         self.assertEqual(item.session_one_end.strftime('%H:%M'), '12:00')
         self.assertEqual(item.total_hours, 3)
 
+    def test_update_invoice_edits_existing_invoice_and_member_work(self):
+        user = get_user_model().objects.create_user(username='invoice-update-test')
+        client = Client.objects.create(
+            owner=user,
+            name='Update Test Client',
+            phone_number='555-0122',
+            area='Test Area',
+            farm_size='1.00',
+        )
+        group = Group.objects.create(owner=user, name='Update Test Group')
+        worker = Worker.objects.create(
+            owner=user,
+            group=group,
+            name='Update Test Worker',
+            hourly_wage='20.00',
+            bank_account_number='123',
+            bank_name='Test Bank',
+            bank_branch_code='001',
+            phone_number='555-0123',
+            machine_number='M-3',
+        )
+        invoice = Invoice.objects.create(
+            owner=user,
+            date=timezone.localdate(),
+            client=client,
+            client_hourly_rate='100.00',
+            group=group,
+            session_one_start='09:00',
+            session_one_end='12:00',
+            transport_charges='0.00',
+        )
+        InvoiceMemberWorkItem.objects.create(
+            invoice=invoice,
+            worker=worker,
+            work_date=invoice.date,
+            group_name=group.name,
+            hourly_rate='100.00',
+            worker_hourly_wage='20.00',
+            session_one_start='09:00',
+            session_one_end='12:00',
+            total_hours='3.0000',
+        )
+        self.client.force_login(user)
+
+        edit_response = self.client.get(reverse('tracker:invoice-update', args=[invoice.pk]))
+        self.assertEqual(edit_response.status_code, 200)
+        self.assertContains(edit_response, '09:00')
+        self.assertContains(edit_response, '12:00')
+
+        response = self.client.post(
+            reverse('tracker:invoice-update', args=[invoice.pk]),
+            {
+                'date': timezone.localdate().isoformat(),
+                'client': client.pk,
+                'client_hourly_rate': '125.00',
+                'group': group.pk,
+                'session_one_start': '08:00',
+                'session_one_end': '10:30',
+                'session_two_start': '',
+                'session_two_end': '',
+                'transport_charges': '0.00',
+                'adjustments': '0.00',
+                'member_worker_ids[]': [str(worker.pk)],
+                'member_session_one_start[]': ['08:00'],
+                'member_session_one_end[]': ['10:30'],
+                'member_session_two_start[]': [''],
+                'member_session_two_end[]': [''],
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(Invoice.objects.count(), 1)
+        invoice.refresh_from_db()
+        self.assertEqual(invoice.client_hourly_rate, 125)
+        item = InvoiceMemberWorkItem.objects.get(invoice=invoice)
+        self.assertEqual(item.total_hours, Decimal('2.5000'))
+        self.assertEqual(item.invoice_line_total, Decimal('312.50'))
+        self.assertEqual(item.worker_earnings, Decimal('50.00'))
+
+    def test_invalid_member_time_does_not_save_invoice_changes(self):
+        user = get_user_model().objects.create_user(username='invoice-invalid-time-test')
+        client = Client.objects.create(
+            owner=user,
+            name='Invalid Time Client',
+            phone_number='555-0124',
+            area='Test Area',
+            farm_size='1.00',
+        )
+        group = Group.objects.create(owner=user, name='Invalid Time Group')
+        worker = Worker.objects.create(
+            owner=user,
+            group=group,
+            name='Invalid Time Worker',
+            hourly_wage='20.00',
+            bank_account_number='123',
+            bank_name='Test Bank',
+            bank_branch_code='001',
+            phone_number='555-0125',
+            machine_number='M-4',
+        )
+        invoice = Invoice.objects.create(
+            owner=user,
+            date=timezone.localdate(),
+            client=client,
+            client_hourly_rate='100.00',
+            group=group,
+            session_one_start='09:00',
+            session_one_end='12:00',
+            transport_charges='0.00',
+        )
+        InvoiceMemberWorkItem.objects.create(
+            invoice=invoice,
+            worker=worker,
+            work_date=invoice.date,
+            group_name=group.name,
+            hourly_rate='100.00',
+            worker_hourly_wage='20.00',
+            session_one_start='09:00',
+            session_one_end='12:00',
+            total_hours='3.0000',
+        )
+        self.client.force_login(user)
+
+        response = self.client.post(
+            reverse('tracker:invoice-update', args=[invoice.pk]),
+            {
+                'date': timezone.localdate().isoformat(),
+                'client': client.pk,
+                'client_hourly_rate': '125.00',
+                'group': group.pk,
+                'session_one_start': '09:00',
+                'session_one_end': '12:00',
+                'session_two_start': '',
+                'session_two_end': '',
+                'transport_charges': '0.00',
+                'adjustments': '0.00',
+                'member_worker_ids[]': [str(worker.pk)],
+                'member_session_one_start[]': ['09:00'],
+                'member_session_one_end[]': ['12:00'],
+                'member_session_two_start[]': ['25:00'],
+                'member_session_two_end[]': [''],
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        invoice.refresh_from_db()
+        self.assertEqual(invoice.client_hourly_rate, 100)
+        item = InvoiceMemberWorkItem.objects.get(invoice=invoice)
+        self.assertEqual(item.total_hours, Decimal('3.0000'))
+        self.assertContains(response, 'Invalid time format')
+
+    def test_client_report_uses_member_work_item_hours(self):
+        user = get_user_model().objects.create_user(username='client-hours-report-test')
+        client = Client.objects.create(
+            owner=user,
+            name='Hours Report Client',
+            phone_number='555-0126',
+            area='Test Area',
+            farm_size='1.00',
+        )
+        group = Group.objects.create(owner=user, name='Hours Report Group')
+        worker = Worker.objects.create(
+            owner=user,
+            group=group,
+            name='Hours Report Worker',
+            hourly_wage='20.00',
+            bank_account_number='123',
+            bank_name='Test Bank',
+            bank_branch_code='001',
+            phone_number='555-0127',
+            machine_number='M-5',
+        )
+        invoice = Invoice.objects.create(
+            owner=user,
+            date=timezone.localdate(),
+            client=client,
+            client_hourly_rate='100.00',
+            group=group,
+            transport_charges='0.00',
+        )
+        InvoiceMemberWorkItem.objects.create(
+            invoice=invoice,
+            worker=worker,
+            work_date=invoice.date,
+            group_name=group.name,
+            hourly_rate='100.00',
+            worker_hourly_wage='20.00',
+            total_hours='1.2500',
+        )
+        self.client.force_login(user)
+
+        response = self.client.get(
+            reverse('tracker:report-list'),
+            {'section': 'client', 'client_id': client.pk},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['selected_client'], client)
+        self.assertEqual(response.context['client_totals']['total_hours'], Decimal('1.25'))
+        self.assertContains(response, 'name = "client_id"')
+        self.assertContains(response, 'Phone: 555-0126')
+        self.assertContains(response, '1.25')
+        self.assertContains(response, '100.00')
+        self.assertContains(response, '125.00')
+
+    def test_day_report_includes_consumable_purchases_and_payments(self):
+        user = get_user_model().objects.create_user(username='day-report-consumables-test')
+        start_date = timezone.localdate().replace(day=1)
+        end_date = timezone.localdate()
+        previous_date = start_date - timedelta(days=1)
+        prior_consumable = Consumable.objects.create(
+            owner=user,
+            date=previous_date,
+            payment_category='petrol',
+            vendor_name='Prior Supplier',
+            amount='100.00',
+        )
+        current_consumable = Consumable.objects.create(
+            owner=user,
+            date=end_date,
+            payment_category='machine_spares',
+            vendor_name='Current Supplier',
+            amount='50.00',
+        )
+        ConsumablePayment.objects.create(
+            consumable=prior_consumable,
+            payment_date=previous_date,
+            amount='10.00',
+        )
+        ConsumablePayment.objects.create(
+            owner=user,
+            consumable=current_consumable,
+            payment_date=end_date,
+            amount='20.00',
+        )
+        self.client.force_login(user)
+
+        response = self.client.get(
+            reverse('tracker:report-list'),
+            {
+                'section': 'day',
+                'start_date': start_date.isoformat(),
+                'end_date': end_date.isoformat(),
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['opening_balance'], Decimal('-110.00'))
+        self.assertEqual(response.context['closing_balance'], Decimal('-180.00'))
+        self.assertEqual(len(response.context['day_transactions']), 2)
+        self.assertContains(response, 'Current Supplier')
+
     def test_group_create_form_renders_member_selection(self):
         user = get_user_model().objects.create_user(username='group-create-test')
         self.client.force_login(user)
@@ -264,6 +665,93 @@ class NavigationTabsTests(TestCase):
         )
         self.assertContains(response, '35.00')
         self.assertContains(response, '65.00')
+
+    def test_consumable_payment_is_reflected_in_dashboard(self):
+        user = get_user_model().objects.create_user(username='consumable-payment-dashboard-test')
+        consumable = Consumable.objects.create(
+            owner=user,
+            date=timezone.localdate(),
+            payment_category='petrol',
+            vendor_name='Test Supplier',
+            amount='100.00',
+        )
+        ConsumablePayment.objects.create(
+            consumable=consumable,
+            payment_date=timezone.localdate(),
+            amount='10.00',
+        )
+        self.client.force_login(user)
+
+        payment_response = self.client.post(
+            reverse('tracker:consumable-payment', args=[consumable.pk]),
+            {
+                'payment_date': timezone.localdate().isoformat(),
+                'amount': '35.00',
+                'remark': 'Partial payment',
+            },
+        )
+
+        self.assertEqual(payment_response.status_code, 302)
+        payment = ConsumablePayment.objects.get(
+            consumable=consumable,
+            owner=user,
+            amount='35.00',
+        )
+        self.assertEqual(payment.owner, user)
+
+        dashboard_response = self.client.get(reverse('tracker:dashboard-list'))
+
+        self.assertEqual(dashboard_response.status_code, 200)
+        self.assertEqual(
+            dashboard_response.context['pending_payables_consumables'],
+            Decimal('55.00'),
+        )
+
+    def test_consumable_category_suggestions_and_custom_value(self):
+        user = get_user_model().objects.create_user(username='consumable-category-test')
+        ConsumableCategory.objects.create(code='petrol', name='Fuel')
+        self.client.force_login(user)
+
+        form_response = self.client.get(reverse('tracker:consumable-create'))
+
+        self.assertEqual(form_response.status_code, 200)
+        self.assertContains(form_response, 'list="consumable-category-options"')
+        self.assertContains(form_response, '<option value="Fuel">')
+
+        existing_category_response = self.client.post(
+            reverse('tracker:consumable-create'),
+            {
+                'date': timezone.localdate().isoformat(),
+                'payment_category': 'Fuel',
+                'vendor_name': 'Test Supplier',
+                'amount': '12.50',
+            },
+        )
+        self.assertEqual(existing_category_response.status_code, 302)
+        self.assertTrue(
+            Consumable.objects.filter(
+                owner=user,
+                payment_category='petrol',
+            ).exists()
+        )
+
+        response = self.client.post(
+            reverse('tracker:consumable-create'),
+            {
+                'date': timezone.localdate().isoformat(),
+                'payment_category': 'One-off supplies',
+                'vendor_name': 'Test Supplier',
+                'amount': '12.50',
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(
+            Consumable.objects.filter(
+                owner=user,
+                payment_category='One-off supplies',
+            ).exists()
+        )
 
     def test_queue_entry_can_be_edited_from_queue_list(self):
         user = get_user_model().objects.create_user(username='queue-edit-test')

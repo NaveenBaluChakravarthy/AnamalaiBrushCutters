@@ -66,21 +66,23 @@ class DashboardTab(BaseTab):
                 Decimal('0.00')
             )
             total_paid = sum(
-                (payment.amount for item in worker.prefetched_payments),
+                (payment.amount for payment in worker.prefetched_payments),
                 Decimal('0.00')
             )
             worker_balance = (total_earnings - total_paid).quantize(Decimal('0.01'))            
-            if worker_balance > Decimal('0.00'):
-                pending_payables_workers += worker_balance
+            pending_payables_workers += worker_balance
 
             
         total_consumables = sum(
-            (consumables.amount for consumable in Consumable.objects.filter(owner = request.user)),
+            (consumable.amount for consumable in Consumable.objects.filter(owner = request.user)),
             Decimal('0.00')
         ).quantize(Decimal('0.01')) 
 
         total_consumables_payments = sum(
-            (payment.amount for payment in ConsumablePayment.objects.filter(owner = request.user)),
+            (
+                payment.amount
+                for payment in ConsumablePayment.objects.filter(consumable__owner = request.user)
+            ),
             Decimal('0.00')
         ).quantize(Decimal('0.01'))         
 

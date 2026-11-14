@@ -142,25 +142,39 @@ class GroupForm(forms.ModelForm):
 
 class ConsumableForm(forms.ModelForm):
     date = forms.DateField(widget = forms.DateInput(attrs = {'type': 'date'}))
-    payment_category = forms.ChoiceField(choices = (), required = True)
+    payment_category = forms.CharField(
+        required = True,
+        max_length = 150,
+        widget = forms.TextInput(attrs = {'list': 'consumable-category-options'})
+    )
 
     def __init__(self, *args, user = None, **kwargs):
         super().__init__(*args, **kwargs)
-      
-        category_choices = [
-            (category.code, category.name)
-            for category in ConsumableCategory.objects.order_by('name')
-        ]
+        self.category_options = list(ConsumableCategory.objects.order_by('name'))
+        if self.instance and self.instance.pk and not self.is_bound:
+            category = next(
+                (item for item in self.category_options
+                 if item.code == self.instance.payment_category),
+                None
+            )
+            if category:
+                self.initial['payment_category'] = category.name
 
-        current_value = None
-        if self.instance and self.instance.pk:
-            current_value = self.instance.payment_category
-            if current_value and not any(value == current_value for value, _ in category_choices):
-                category_choices.insert(0, (current_value, current_value))
+    def clean_payment_category(self):
+        value = self.cleaned_data['payment_category']
+        category = next(
+            (item for item in self.category_options if item.code == value),
+            None
+        )
+        if category:
+            return category.code
 
-        self.fields['payment_category'].choices = [('', 'Select a category')] + category_choices
-
-
+        category = next(
+            (item for item in self.category_options
+             if item.name.casefold() == value.casefold()),
+            None
+        )
+        return category.code if category else value
 
     class Meta:
         model = Consumable
@@ -230,6 +244,13 @@ class InvoiceForm(forms.ModelForm):
             self.add_error('session_one_end', 'Session 1 end time must be after start time.')
         if has_session_two and session_two_end <= session_two_start:
             self.add_error('session_two_end', 'Session 2 end time must be after start time.')
+        if (
+            has_session_one
+            and has_session_two
+            and session_one_start < session_two_end
+            and session_two_start < session_one_end
+        ):
+            self.add_error('session_two_start', 'Session 1 and session 2 must not overlap.')
 
         return cleaned_data
 

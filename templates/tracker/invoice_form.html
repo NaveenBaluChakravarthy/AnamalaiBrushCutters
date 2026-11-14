@@ -15,16 +15,16 @@
     <form method = "post" id = "invoice-form">
         {% csrf_token %}
         {% if form.non_field_errors %}
-        <div style = "color: #FFD4D4; margin-bottom: 8px; font-size: 0.84rem;"> {{ form.non_field_errors|striptags }} </div>
+        <div style = "color: var(--danger); margin-bottom: 8px; font-size: 0.84rem;"> {{ form.non_field_errors|striptags }} </div>
         {% endif %}
 
-        <div class = "row" style = "grid-template-columns: repeat(1, minmax(0, 1fr)); gap: 10px; margin-bottom: 10px">
+        <div class = "row" style = "grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 10px">
             {% for field in form %}
             <div class = "field" style = "margin-bottom: 0;">
                 <label for = "{{ field.id_for_label }}"> {{ field.label}} </label>
                 {{ field }}
                 {% if field.errors %}
-                <div style = "color: #FFD4D4; margin-top: 2px; font-size: 0.84rem;">{{ field.errors|striptags }}</div>
+                <div style = "color: var(--danger); margin-top: 2px; font-size: 0.84rem;">{{ field.errors|striptags }}</div>
                 {% endif %}
             </div>
             {% endfor %}
@@ -51,9 +51,14 @@
 </div>
 
 {{ group_members_data|json_script:"group-members-data" }}
+{{ existing_member_rows|json_script:"existing-member-rows" }}
 <script>
     (function () {
         const membersData = JSON.parse(document.getElementById('group-members-data').textContent || '{}');
+        const existingMemberRows = JSON.parse(document.getElementById('existing-member-rows').textContent || '[]');
+        const existingMembersById = new Map(existingMemberRows.map(function (item) {
+            return [String(item.worker_id), item];
+        }));
         const container = document.getElementById('member-work-items');
         const emptyState = document.getElementById('member-work-items-empty');
 
@@ -84,7 +89,7 @@
             }
         }
 
-        function createMemberRow(member) {
+        function createMemberRow(member, preserveExistingTimes) {
             const row = document.createElement('div');
             row.setAttribute('data-member-row', '1');
             row.style.display = 'grid';
@@ -96,10 +101,13 @@
             row.style.borderRadius = '7px';
             row.style.background = 'var(--surface)';
 
-            const defaultS1Start = s1StartInput.value || '';
-            const defaultS1End = s1EndInput.value || '';
-            const defaultS2Start = s2StartInput.value || '';
-            const defaultS2End = s2EndInput.value || '';
+            const existing = preserveExistingTimes
+                ? existingMembersById.get(String(member.id))
+                : null;
+            const defaultS1Start = existing ? existing.session_one_start : (s1StartInput.value || '');
+            const defaultS1End = existing ? existing.session_one_end : (s1EndInput.value || '');
+            const defaultS2Start = existing ? existing.session_two_start : (s2StartInput.value || '');
+            const defaultS2End = existing ? existing.session_two_end : (s2EndInput.value || '');
 
             row.innerHTML = `
             <div>
@@ -138,7 +146,7 @@
             return row;
         }
 
-    function repopulateMembers() {
+    function repopulateMembers(preserveExistingTimes) {
         if (!canPopulateMembers()) {
             container.innerHTML = '' ;
             emptyState.style.display = 'block';
@@ -149,17 +157,40 @@
         container.innerHTML = '' ;
 
         members.forEach(function (member) {
-           container.appendChild(createMemberRow(member))
+           container.appendChild(createMemberRow(member, preserveExistingTimes))
         });
 
         emptyState.style.display = members.length ? 'none' : 'block';
     }
 
-    [groupInput, s1StartInput, s1EndInput, s2StartInput, s2EndInput].forEach(function (input) {
-       input.addEventListener('change', repopulateMembers);
+    function syncSessionTime(input, memberFieldName) {
+        if (!container.children.length && canPopulateMembers()) {
+            repopulateMembers(false);
+        }
+
+        container.querySelectorAll(`input[name="${memberFieldName}"]`).forEach(function (memberInput) {
+            memberInput.value = input.value;
+        });
+    }
+
+    groupInput.addEventListener('change', function () {
+        repopulateMembers(false);
     });
 
-    repopulateMembers();
+    [
+        [s1StartInput, 'member_session_one_start[]'],
+        [s1EndInput, 'member_session_one_end[]'],
+        [s2StartInput, 'member_session_two_start[]'],
+        [s2EndInput, 'member_session_two_end[]']
+    ].forEach(function (sessionInput) {
+        ['input', 'change'].forEach(function (eventName) {
+            sessionInput[0].addEventListener(eventName, function () {
+                syncSessionTime(sessionInput[0], sessionInput[1]);
+            });
+        });
+    });
+
+    repopulateMembers(true);
     })();
 
 </script>

@@ -1,6 +1,8 @@
 from datetime import datetime
 from decimal import Decimal
 
+from django.db import transaction
+from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from ..forms import ClientPaymentForm, InvoiceForm
 from ..models import ClientPayment, Group, Invoice, InvoiceMemberWorkItem, Worker
@@ -74,28 +76,46 @@ class InvoicesTab(OwnerScopedCrudTab):
         return payload
 
 
-    def _form_context(self, request, form, page_title):
+    def _form_context(self, request, form, page_title, instance=None):
+        group_members_data = self.get_member_payload(request)
+        existing_member_rows = []
+        if instance is not None:
+            group_members = group_members_data.setdefault(str(instance.group_id), [])
+            group_member_ids = {member['id'] for member in group_members}
+            for item in instance.member_work_items.select_related('worker'):
+                existing_member_rows.append({
+                    'worker_id': item.worker_id,
+                    'session_one_start': item.session_one_start.strftime('%H:%M') if item.session_one_start else '',
+                    'session_one_end': item.session_one_end.strftime('%H:%M') if item.session_one_end else '',
+                    'session_two_start': item.session_two_start.strftime('%H:%M') if item.session_two_start else '',
+                    'session_two_end': item.session_two_end.strftime('%H:%M') if item.session_two_end else '',
+                })
+                if item.worker_id not in group_member_ids:
+                    group_members.append({
+                        'id': item.worker_id,
+                        'label': f'{item.worker.worker_id} - {item.worker.name}',
+                    })
+
         return {
             'form': form,
             'page_title': page_title,
-            'group_members_data': self.get_member_payload(request),
+            'group_members_data': group_members_data,
+            'existing_member_rows': existing_member_rows,
         }
 
 
     def _hours_between(self, start_time, end_time):
         if not start_time or not end_time:
             return Decimal('0.00')
-        start_dt = datetime.combine(datetime.today(), start_time)
-        end_dt = datetime.combine(datetime.today(), end_time)        
-        duration_hours = (end_dt - start_dt).total_seconds() / 3600
-        return Decimal(str(duration_hours))
+        start_seconds = start_time.hour * 3600 + start_time.minute * 60 + start_time.second
+        end_seconds = end_time.hour * 3600 + end_time.minute * 60 + end_time.second
+        return Decimal(end_seconds - start_seconds) / Decimal(3600)
 
 
     def _parse_time_or_none(self, time_str):
-        try:
-            return datetime.strptime(time_str, '%H:%M').time()
-        except ValueError:
+        if not time_str:
             return None
+        return datetime.strptime(time_str, '%H:%M').time()
 
     def _extract_member_rows(self, request, invoice):
         worker_ids = request.POST.getlist('member_worker_ids[]')
@@ -115,7 +135,14 @@ class InvoicesTab(OwnerScopedCrudTab):
         if len(member_ids) != len(set(member_ids)):
             return None, ['Duplicate worker ids are not allowed.']
 
-        allowed_workers = Worker.objects.filter(owner = request.user, pk__in = member_ids, group = invoice.group)
+        allowed_workers = Worker.objects.filter(owner = request.user, pk__in = member_ids)
+        if invoice.pk:
+            allowed_workers = allowed_workers.filter(
+                Q(group = invoice.group) | Q(invoice_work_items__invoice = invoice)
+            )
+        else:
+            allowed_workers = allowed_workers.filter(group = invoice.group)
+        allowed_workers = allowed_workers.distinct()
         allowed_by_id = {worker.pk: worker for worker in allowed_workers}
 
         default_session_one_start = invoice.session_one_start.strftime('%H:%M') if invoice.session_one_start else ''
@@ -125,7 +152,7 @@ class InvoicesTab(OwnerScopedCrudTab):
 
         rows = []
         for index, worker_id in enumerate(member_ids):
-            worker = allowed_by_id[worker_id]
+            worker = allowed_by_id.get(worker_id)
             if worker is None:
                 return None, ['One or more member entries are not in the selected group.']
             if worker.hourly_wage is None:
@@ -133,25 +160,25 @@ class InvoicesTab(OwnerScopedCrudTab):
 
             session_one_start_raw = (
                 member_session_one_start[index].strip()
-                if index < len(member_session_one_start) and member_session_one_start[index]
+                if index < len(member_session_one_start)
                 else default_session_one_start
             )
             
             session_one_end_raw = (
                 member_session_one_end[index].strip()
-                if index < len(member_session_one_end) and member_session_one_end[index]
+                if index < len(member_session_one_end)
                 else default_session_one_end
             )
 
             session_two_start_raw = (
                 member_session_two_start[index].strip()
-                if index < len(member_session_two_start) and member_session_two_start[index]
+                if index < len(member_session_two_start)
                 else default_session_two_start
             )
             
             session_two_end_raw = (
                 member_session_two_end[index].strip()
-                if index < len(member_session_two_end) and member_session_two_end[index]
+                if index < len(member_session_two_end)
                 else default_session_two_end
             )
 
@@ -177,6 +204,13 @@ class InvoicesTab(OwnerScopedCrudTab):
                 return None, [f'Invalid session 1 time for {worker.name}']
             if has_session_two and session_two_end <= session_two_start:
                 return None, [f'Invalid session 2 time for {worker.name}']
+            if (
+                has_session_one
+                and has_session_two
+                and session_one_start < session_two_end
+                and session_two_start < session_one_end
+            ):
+                return None, [f'Sessions overlap for {worker.name}']
 
             total_hours = (
                 self._hours_between(session_one_start, session_one_end)
@@ -243,7 +277,7 @@ class InvoicesTab(OwnerScopedCrudTab):
     def create(self, request):
         form = self.form_class(**self.get_form_kwargs(request))
         if request.method == 'POST' and form.is_valid():
-            instance = form.save()
+            instance = form.save(commit=False)
             rows, errors = self._extract_member_rows(request, instance)
             if errors:
                 for error in errors:
@@ -252,8 +286,9 @@ class InvoicesTab(OwnerScopedCrudTab):
                               self.form_template, 
                               self._form_context(request, form, self.create_title))
                 
-            self.save_instance(request, instance, form)
-            self._persist_member_rows(instance, rows)
+            with transaction.atomic():
+                self.save_instance(request, instance, form)
+                self._persist_member_rows(instance, rows)
             return redirect(self.definition.route_name)
 
         return render(request, 
@@ -265,21 +300,22 @@ class InvoicesTab(OwnerScopedCrudTab):
         instance = get_object_or_404(self.get_queryset(request), pk = pk)
         form = self.form_class(**self.get_form_kwargs(request, instance = instance))
         if request.method == 'POST' and form.is_valid():
-            updated_instance = form.save()
-            rows, errors = self._extract_member_rows(request, instance)
+            updated_instance = form.save(commit=False)
+            rows, errors = self._extract_member_rows(request, updated_instance)
             if errors:
                 for error in errors:
                     form.add_error(None, error)
                 return render(request, 
                               self.form_template, 
-                              self._form_context(request, form, self.update_title))
-            self.save_instance(request, updated_instance, form)
-            self._persist_member_rows(updated_instance, rows)
+                              self._form_context(request, form, self.update_title, updated_instance))
+            with transaction.atomic():
+                self.save_instance(request, updated_instance, form)
+                self._persist_member_rows(updated_instance, rows)
             return redirect(self.definition.route_name)
 
         return render(request, 
                     self.form_template, 
-                    self._form_context(request, form, self.update_title))
+                    self._form_context(request, form, self.update_title, instance))
         
         
     def summary(self, request, pk):
@@ -332,7 +368,7 @@ class InvoicesTab(OwnerScopedCrudTab):
                 
         return render(
             request,
-            'tracker/invoice_payment.html',
+            'tracker/invoice_payment_form.html',
             {
                 'invoice': instance,
                 'form': form,

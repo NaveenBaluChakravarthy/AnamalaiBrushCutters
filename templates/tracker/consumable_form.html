@@ -19,10 +19,15 @@
             <label for = "{{ field.id_for_label }}"> {{ field.label}} </label>
             {{ field }}
             {% if field.errors %}
-            <div style = "color: #FFD4D4; margin-top: 2px; font-size: 0.84rem;">{{ field.errors|striptags }}</div>
+            <div style = "color: var(--danger); margin-top: 2px; font-size: 0.84rem;">{{ field.errors|striptags }}</div>
             {% endif %}
         </div>
         {% endfor %}
+        <datalist id="consumable-category-options">
+            {% for category in form.category_options %}
+            <option value="{{ category.name }}"></option>
+            {% endfor %}
+        </datalist>
 
         <div class = "actions" style = "margin-top: 10px">
             <button class = "btn btn-primary" type = "submit">Save Consumable</button>

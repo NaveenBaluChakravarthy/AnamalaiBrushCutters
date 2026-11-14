@@ -50,6 +50,7 @@ class ConsumablesTab(OwnerScopedCrudTab):
             if form.is_valid():
                 payment = form.save(commit=False)
                 payment.consumable = consumable
+                payment.owner = request.user
                 payment.save()
                 return redirect(self.definition.route_name)
         else:

@@ -14,7 +14,7 @@
     <form method = "post">
         {% csrf_token %}
         {% if form.non_field_errors %}
-        <div style = "color: #B91C1C; margin-bottom: 12px;">{{ form.non_field_errors }}</div>
+        <div style = "color: var(--danger); margin-bottom: 12px;">{{ form.non_field_errors }}</div>
         {% endif %}
 
         {% for field in form %}
@@ -22,7 +22,7 @@
             <label for = "{{ field.id_for_label }}"> {{ field.label}} </label>
             {{ field }}
             {% if field.errors %}
-            <div style = "color: #B91C1C; margin-top: 4px;">{{ field.errors|striptags }}</div>
+            <div style = "color: var(--danger); margin-top: 4px;">{{ field.errors|striptags }}</div>
             {% endif %}
         </div>
         {% endfor %}

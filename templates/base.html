@@ -2,22 +2,22 @@
 <html lang="en">
 <head>
     <meta charset = "UTF-8">
-    <meta name = "viewport" content = "width=device.width, initial-scale=1.0">
+    <meta name = "viewport" content = "width=device-width, initial-scale=1.0">
     <title>{% block title %}Work Tracker {% endblock %}</title>
     <style>
         :root {
-            --bg: #17191D;
-            --bg-alt: #1D2026;
-            --surface: #252A33;
-            --surface-2: #2F3642;
-            --ink: #F1F3F7;
-            --muted: #B8BECA;
-            --accent: #5F6B80;
-            --accent-2: #73819A;
-            --border: #3A4250;
-            --danger: #EF8F8F;
-            --warning: #F3C677;
-            --ok: #9FE3B8;
+            --bg: #F8F7FC;
+            --bg-alt: #F3F0F9;
+            --surface: #FFFFFF;
+            --surface-2: #F2EFF8;
+            --ink: #271E35;
+            --muted: #746B80;
+            --accent: #6D28D9;
+            --accent-2: #7C3AED;
+            --border: #E4DDEE;
+            --danger: #550000;
+            --warning: #946200;
+            --ok: #217A46;
         }
 
         * {
@@ -27,7 +27,7 @@
         body {
             margin: 0;
             font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
-            background: radial-gradient(circle at top left, #323844, var(--bg) 45%);
+            background: var(--bg);
             color: var(--ink);
         }
 
@@ -39,7 +39,7 @@
         }
 
         .sidebar {
-            background: var(--bg);
+            background: var(--surface);
             border-right: 1px solid var(--border);
             padding: 16px 12px;
         }
@@ -47,6 +47,7 @@
         .brand {
             font-size: 1rem;
             font-weight: 700;
+            color: var(--accent);
             margin-bottom: 14px;
         }
 
@@ -71,13 +72,14 @@
 
         .tab-link:hover {
             border-color: var(--border);
-            background: rgba(255, 255, 155, 0.04);
+            background: rgba(109, 40, 217, 0.06);
         }
 
+        .tab-link.active,
         .tab-link:active {
-            background: var(--accent);
-            border-color: var(--accent);
-            color: #FFFFFF;
+            background: #EEE7FA;
+            border-color: #D8C8F3;
+            color: var(--accent);
         }
 
         .main {
@@ -130,13 +132,13 @@
         }
 
         .btn-danger {
-            background: #5B2B2B;
-            border-color: #7A3A3A;
-            color: #FFE1E1;
+            background: #FCECEF;
+            border-color: #F3C6D0;
+            color: #9B1C3C;
         }
 
         .btn-danger:hover {
-            background: #714040;
+            background: #F8DDE4;
         }
 
         .btn-compact {
@@ -150,7 +152,7 @@
             border: 1px solid var(--border);
             border-radius: 10px;
             padding: 10px;
-            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.18);
+            box-shadow: 0 3px 12px rgba(50, 30, 80, 0.06);
         }
 
         .muted {
@@ -203,26 +205,27 @@
             border-radius: 999px;
             font-size: 0.85rem;
             font-weight: 600;
-            background: #3c4454;
+            background: #EEE7FA;
+            color: var(--accent);
         }
 
         .status-done {
-            background: #334A3D;
-            color: #D1F0DC
+            background: #E8F5EC;
+            color: #216E3A;
         }
 
         .status-blocked {
-            background: #5B2B2B;
-            color: #FFD4D4;
+            background: #FCECEF;
+            color: #9B1C3C;
         }
 
         .status-in_progress {
-            background: #594F34;
-            color: #FFE5AD;
+            background: #FFF4D8;
+            color: #805A00;
         }
 
         .text-negative {
-            color: #FF7D7D !important;
+            color: #B4234D !important;
             font-weight: 700;
         }
 

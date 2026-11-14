@@ -94,7 +94,7 @@ class WorkerSummaryTab(BaseTab):
         current_balance = current_earnings - current_payments
 
         return render(request, 
-                      'tracker/worker_summary_payment.html', 
+                      'tracker/worker_payment_form.html', 
                       {
                         'worker': worker,
                         'form': form,

@@ -38,7 +38,7 @@
             <tbody>
                 {% for row in worker_rows %}
                 <tr>
-                    <td><strong>{{ row.worker_id }}</strong></td>
+                    <td><strong>{{ row.worker.worker_id }}</strong></td>
                     <td> {{ row.worker.name }}</td>
                     <td> {% if row.worker.group %}{{ row.worker.group.name }}{% else %}<span class = "muted">-</span>{% endif %}</td>
                     <td> {{ row.total_earnings }}</td>

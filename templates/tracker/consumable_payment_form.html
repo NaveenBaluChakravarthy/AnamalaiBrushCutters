@@ -8,7 +8,7 @@
         <h1 class = "title">Record Consumable Payment</h1>
         <p class = "muted">Capture a payment against a specific consumable row.</p>
     </div>
-    <a class = "btn" href = "{% url 'tracker:ccnsumable-list' %}">Back to Consumables</a>
+    <a class = "btn" href = "{% url 'tracker:consumable-list' %}">Back to Consumables</a>
 </div>
 
 <div class = "card" style = "max-width: 680px;">
@@ -34,7 +34,7 @@
         {% csrf_token %}
 
         {% if form.non_field_errors %}
-        <div style = "color: #FFD4D4; margin-bottom: 8px; font-size: 0.84rem;">{{ form.non_field_errors|striptags }}</div>
+        <div style = "color: var(--danger); margin-bottom: 8px; font-size: 0.84rem;">{{ form.non_field_errors|striptags }}</div>
         {% endif %}
 
         {% for field in form %}
@@ -42,7 +42,7 @@
             <label for = "{{ field.id_for_label }}"> {{field.label}}</label>
             {{field}}
             {% if field.errors %}
-            <div style = "color: #FFD4D4; margin-top: 2px; font-size: 0.84rem;">{{ field.errors|striptags }}</div>
+            <div style = "color: var(--danger); margin-top: 2px; font-size: 0.84rem;">{{ field.errors|striptags }}</div>
             {% endif %}
         </div>
         {% endfor %}
