@@ -38,7 +38,7 @@ class NavigationTabsTests(TestCase):
             owner=user,
             name='Dashboard Client',
             phone_number='555-0101',
-            area='Test Area',
+            farm_location='Test farm_location',
             farm_size='1.00',
         )
         group = Group.objects.create(owner=user, name='Dashboard Group')
@@ -136,7 +136,7 @@ class NavigationTabsTests(TestCase):
             owner=user,
             name='Test Client',
             phone_number='555-0101',
-            area='Test Area',
+            farm_location='Test farm_location',
             farm_size='1.00',
         )
         group = Group.objects.create(owner=user, name='Test Group')
@@ -183,7 +183,7 @@ class NavigationTabsTests(TestCase):
             owner=user,
             name='Printable Client',
             phone_number='555-0140',
-            area='Printable Area',
+            farm_location='Printable farm_location',
             farm_size='2.00',
         )
         group = Group.objects.create(owner=user, name='Printable Group')
@@ -275,7 +275,7 @@ class NavigationTabsTests(TestCase):
             owner=user,
             name='Payment Test Client',
             phone_number='555-0130',
-            area='Test Area',
+            farm_location='Test farm_location',
             farm_size='1.00',
         )
         group = Group.objects.create(owner=user, name='Payment Test Group')
@@ -308,7 +308,7 @@ class NavigationTabsTests(TestCase):
             owner=user,
             name='Invoice Test Client',
             phone_number='555-0110',
-            area='Test Area',
+            farm_location='Test farm_location',
             farm_size='1.00',
         )
         group = Group.objects.create(owner=user, name='Invoice Test Group')
@@ -328,7 +328,7 @@ class NavigationTabsTests(TestCase):
             owner=user,
             name='Member Test Client',
             phone_number='555-0120',
-            area='Test Area',
+            farm_location='Test farm_location',
             farm_size='1.00',
         )
         group = Group.objects.create(owner=user, name='Member Test Group')
@@ -379,7 +379,7 @@ class NavigationTabsTests(TestCase):
             owner=user,
             name='Update Test Client',
             phone_number='555-0122',
-            area='Test Area',
+            farm_location='Test farm_location',
             farm_size='1.00',
         )
         group = Group.objects.create(owner=user, name='Update Test Group')
@@ -458,7 +458,7 @@ class NavigationTabsTests(TestCase):
             owner=user,
             name='Invalid Time Client',
             phone_number='555-0124',
-            area='Test Area',
+            farm_location='Test farm_location',
             farm_size='1.00',
         )
         group = Group.objects.create(owner=user, name='Invalid Time Group')
@@ -530,7 +530,7 @@ class NavigationTabsTests(TestCase):
             owner=user,
             name='Hours Report Client',
             phone_number='555-0126',
-            area='Test Area',
+            farm_location='Test farm_location',
             farm_size='1.00',
         )
         group = Group.objects.create(owner=user, name='Hours Report Group')

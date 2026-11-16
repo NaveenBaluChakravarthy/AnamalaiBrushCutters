@@ -72,7 +72,7 @@ class OwnerScopedCrudTab(BaseTab):
 
 
     def update(self, request, pk):
-        instance = get_object_or_404(self.get_queryset(request), pk=pk)
+        instance = get_object_or_404(self.get_queryset(request), pk = pk)
         form = self.form_class(**self.get_form_kwargs(request, instance))
         if request.method == 'POST' and form.is_valid():
             instance = form.save(commit=False)

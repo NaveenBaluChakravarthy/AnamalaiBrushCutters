@@ -45,7 +45,6 @@
 <div class = "header">
     <div>
         <h1 class = "title">Reports</h1>
-        <p class = "muted">Review invoice backed details by client or worker.</p>
     </div>
     <button class = "btn no-print" onclick = "window.print()">Print Report</button>
 </div>
@@ -112,7 +111,7 @@
     <div class = "header" style = "margin-bottom: 8px; align-items: flex-start;">
         <div>
             <h2 class = "title" style = "font-size: 1.05rem;">Client Report: {{ selected_client.client_id }} - {{ selected_client.name }}</h2>
-            <p class = "muted">Phone: {{ selected_client.phone_number }} | Area: {{ selected_client.area }}</p>
+            <p class = "muted">Phone: {{ selected_client.phone_number }} | Location: {{ selected_client.farm_location }}</p>
         </div>        
     </div>
 

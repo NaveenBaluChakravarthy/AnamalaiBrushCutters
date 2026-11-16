@@ -175,7 +175,6 @@
     <div class = "header no-print">
         <div>
             <h1 class = "title">Invoice Summary</h1>
-            <p class = "muted">Printable breakdown by worker and work sessions</p>
         </div>
         <div class = "actions">
             <a class = "btn" href = "{% url 'tracker:invoice-list' %}">Back to Invoices</a>
@@ -187,7 +186,7 @@
         <div>
             <p class = "invoice-kicker">Invoice Summary</p>
             <h1 class = "title">{{ invoice.client.name }}</h1>
-            <p class = "muted">{{ invoice.client.client_id }}{% if invoice.client.area %} · {{ invoice.client.area }}{% endif %}</p>
+            <p class = "muted">{{ invoice.client.client_id }}{% if invoice.client.farm_location %} · {{ invoice.client.farm_location }}{% endif %}</p>
         </div>
         <div class = "invoice-number">
             <strong>Invoice #{{ invoice.pk }}</strong><br>
@@ -209,7 +208,7 @@
                 </div>
                 <div>
                     <div class = "invoice-label">Area</div>
-                    <div class = "invoice-value">{{ invoice.client.area|default:"-" }}</div>
+                    <div class = "invoice-value">{{ invoice.client.farm_location|default:"-" }}</div>
                 </div>
                 <div>
                     <div class = "invoice-label">Farm size</div>

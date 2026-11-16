@@ -113,8 +113,8 @@ class WorkerAdmin(admin.ModelAdmin):
 
 @admin.register(Client)
 class ClientAdmin(admin.ModelAdmin):
-    list_display = ('client_id', 'name', 'owner', 'phone_number', 'area', 'farm_size', 'created_at')
-    search_fields = ('client_id', 'name', 'phone_number', 'area', 'owner__username')
+    list_display = ('client_id', 'name', 'owner', 'phone_number', 'farm_location', 'farm_size', 'created_at')
+    search_fields = ('client_id', 'name', 'phone_number', 'farm_location', 'owner__username')
 
 
 @admin.register(Machine)

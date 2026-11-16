@@ -62,7 +62,7 @@ class ClientForm(forms.ModelForm):
         fields = [
             'name',
             'phone_number',
-            'area',
+            'farm_location',
             'farm_size'
         ]    
 
