@@ -1,6 +1,8 @@
 from decimal import Decimal
-from django.db.models import Prefetch
+from datetime import timedelta
+from django.utils import timezone
 from django.shortcuts import render
+from django.db.models import Prefetch
 
 from ..models import (Client, ClientPayment, Consumable, ConsumableCategory, ConsumablePayment, Group, 
             Invoice, Machine, QueueEntry, Worker, WorkerPayment)
@@ -20,10 +22,27 @@ class DashboardTab(BaseTab):
 
 
     def list(self, request):
+
+        
         total_clients = Client.objects.filter(owner = request.user).count()
         total_workers = Worker.objects.filter(owner = request.user).count()
         total_machines = Machine.objects.filter(owner = request.user).count()
-        pending_queue_items = QueueEntry.objects.filter(owner = request.user).count()
+
+        current_timestamp = timezone.now()
+        time_horizon = current_timestamp + timedelta(days = 1)
+        total_queue_size = QueueEntry.objects.filter(owner = request.user).count()
+        pending_clients_in_horizon = QueueEntry.objects.filter(
+                        owner = request.user,
+                        commitment_time__lte = time_horizon,
+                        commitment_time__gte = current_timestamp,
+                        ).order_by('commitment_time')
+        n_clients_in_horizon = pending_clients_in_horizon.count()
+        if n_clients_in_horizon > 0:
+            next_client = pending_clients_in_horizon[0]
+        else:
+            next_client = 'Empty'
+        print(next_client)
+        
 
         invoices = (
             Invoice.objects.filter(owner = request.user)
@@ -96,11 +115,17 @@ class DashboardTab(BaseTab):
         ).quantize(Decimal('0.01'))
 
 
+
+
         context = {
             'total_clients': total_clients,
             'total_workers': total_workers,
             'total_machines': total_machines,
-            'pending_queue_items': pending_queue_items,
+
+            'total_queue_size': total_queue_size,
+            'next_client': next_client,
+            'n_clients_in_horizon': n_clients_in_horizon,
+            
             'pending_receivables_clients': pending_receivables_clients,
             'pending_payables_workers': pending_payables_workers,
             'pending_payables_clients': pending_payables_clients,

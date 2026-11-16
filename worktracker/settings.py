@@ -26,6 +26,7 @@ SECRET_KEY = 'django-insecure-mgchjkpk8)1-csj$9y18un!pdc0)(qgyq6puo=^dwm(aib831+
 DEBUG = True
 
 ALLOWED_HOSTS = [
+    '127.0.0.1',
     'NaveenBalu.pythonanywhere.com'
 ]
 

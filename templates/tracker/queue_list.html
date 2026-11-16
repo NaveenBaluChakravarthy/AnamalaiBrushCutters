@@ -37,20 +37,24 @@
         <table>
             <thead>
                 <tr>
-                    <th>Time</th>
+                    <th>Commitment Time</th>
                     <th>Customer</th>
                     <th>Phone Number</th>
+                    <th>Farm Location</th>
                     <th>Farm Size</th>
+                    <th>Registration Time</th>
                     <th>Actions</th>
                 </tr>
             </thead>
             <tbody>
                 {% for queue_entry in queue_entries %}
                 <tr>
-                    <td><strong>{{ queue_entry.time }}</strong></td>
+                    <td><strong>{{ queue_entry.commitment_time }}</strong></td>
                     <td> {{ queue_entry.customer }}</td>
                     <td> {{ queue_entry.phone_number }}</td>
+                    <td> {{ queue_entry.farm_location }}</td>
                     <td> {{ queue_entry.farm_size }}</td>
+                    <td>{{ queue_entry.created_at }}</td>
                     <td>
                         <div class = "actions">
                             <a class = "btn btn-compact" href = "{% url 'tracker:queue-update' queue_entry.pk %}">Edit</a>

@@ -26,9 +26,23 @@
             <div class = "muted">Total Machines</div>
             <div style = "font-size: 1.5rem; font-weight: 700; margin-top: 6px;"> {{ total_machines }}</div>
         </div>
+    </div>
+</div>
+
+<div class = "card" style = "margin-bottom: 12px;">
+    <h2 style = "margin-top: 0; font-size: 1.05rem;">Client Queue</h2>
+    <div class = "row" style = "margin-bottom: 0;">
         <div class = "card">
-            <div class = "muted">Pending Clients in Queue</div>
-            <div style = "font-size: 1.5rem; font-weight: 700; margin-top: 6px;"> {{ pending_queue_items }}</div>
+            <div class = "muted">Next Client</div>
+            <div style = "font-size: 1.5rem; font-weight: 700; margin-top: 6px;"> {{ next_client }} <span class = "muted">{{ committed_time }}</span></div>
+        </div>
+        <div class = "card">
+            <div class = "muted">Clients due in next 24 hours</div>
+            <div style = "font-size: 1.5rem; font-weight: 700; margin-top: 6px;"> {{ n_clients_in_horizon }} <span class = "muted">{{ committed_time }}</span></div>
+        </div>        
+        <div class = "card">
+            <div class = "muted">Total Pending Clients in Queue</div>
+            <div style = "font-size: 1.5rem; font-weight: 700; margin-top: 6px;"> {{ total_queue_size }}</div>
         </div>
     </div>
 </div>

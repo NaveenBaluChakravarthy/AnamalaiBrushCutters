@@ -125,7 +125,7 @@ class MachineAdmin(admin.ModelAdmin):
 
 @admin.register(QueueEntry)
 class QueueEntryAdmin(admin.ModelAdmin):
-    list_display = ('time', 'customer', 'phone_number', 'farm_size', 'owner', 'created_at')
+    list_display = ('commitment_time', 'customer', 'phone_number', 'farm_location', 'farm_size', 'owner', 'created_at')
     search_fields = ('customer', 'phone_number', 'owner__username')
 
 

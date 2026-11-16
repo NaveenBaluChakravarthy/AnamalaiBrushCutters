@@ -122,14 +122,15 @@ class QueueEntry(models.Model):
         related_name = 'queue_entries'
     )    
 
-    time = models.DateTimeField()
+    commitment_time = models.DateTimeField()
     customer = models.CharField(max_length = 150)
     phone_number = models.CharField(max_length = 30)
+    farm_location = models.CharField(max_length = 50, null = True)
     farm_size = models.DecimalField(max_digits = 10, decimal_places = 2)
     created_at = models.DateTimeField(auto_now_add = True)
 
     class Meta:
-        ordering = ['time', '-created_at', 'id']
+        ordering = ['commitment_time', 'created_at', 'id']
 
     def __str__(self):
         return f'{self.customer} - {self.phone_number}'

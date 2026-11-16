@@ -21,7 +21,7 @@ class QueueTab(BaseTab):
         else:
             form = QueueEntryForm()
 
-        queue_entries = QueueEntry.objects.filter(owner = request.user).order_by('time', 'created_at', 'id')
+        queue_entries = QueueEntry.objects.filter(owner = request.user).order_by('commitment_time', 'created_at', 'id')
         context = {
             'form': form,
             'queue_entries': queue_entries,

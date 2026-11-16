@@ -18,7 +18,7 @@ class WorkerForm(forms.ModelForm):
         machine_choices = [
             (
                 machine.chassis_number,
-                f'{machine.machine_id} - {machine.make} - {machine.model} - {machine.chassis_number}'
+                f'{machine.chassis_number}'
             )
             for machine in machines
         ]
@@ -79,7 +79,7 @@ class MachineForm(forms.ModelForm):
 
 class QueueEntryForm(forms.ModelForm):
 
-    time = forms.DateTimeField(
+    commitment_time = forms.DateTimeField(
         initial = timezone.localtime().strftime('%Y-%m-%dT%H:%M'),
         widget = forms.DateTimeInput(
             attrs = {'type': 'datetime-local', 'class': 'form-control'}, 
@@ -89,16 +89,17 @@ class QueueEntryForm(forms.ModelForm):
     class Meta:
         model = QueueEntry
         fields = [
-            'time',
+            'commitment_time',
             'customer',
             'phone_number',
+            'farm_location',
             'farm_size'
         ]  
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
 
-        self.fields['time'].input_formats = [
+        self.fields['commitment_time'].input_formats = [
             '%Y-%m-%dT%H:%M'
         ]
 
