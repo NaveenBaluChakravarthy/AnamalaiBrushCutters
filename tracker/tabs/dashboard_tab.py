@@ -23,7 +23,6 @@ class DashboardTab(BaseTab):
 
     def list(self, request):
 
-        
         total_clients = Client.objects.filter(owner = request.user).count()
         total_workers = Worker.objects.filter(owner = request.user).count()
         total_machines = Machine.objects.filter(owner = request.user).count()
@@ -41,7 +40,6 @@ class DashboardTab(BaseTab):
             next_client = pending_clients_in_horizon[0]
         else:
             next_client = 'Empty'
-        print(next_client)
         
 
         invoices = (
@@ -113,8 +111,6 @@ class DashboardTab(BaseTab):
         total_pending_payables = (
             pending_payables_workers + pending_payables_consumables + pending_payables_clients
         ).quantize(Decimal('0.01'))
-
-
 
 
         context = {

@@ -34,7 +34,7 @@ class OwnerScopedCrudTab(BaseTab):
 
 
     def get_queryset(self, request):
-        return self.model.objects.filter(owner=request.user)
+        return self.model.objects.filter(owner = request.user)
 
     def get_list_context(self, request):
         return {self.list_context_name: self.get_queryset(request)}
