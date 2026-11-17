@@ -145,7 +145,7 @@ class Group(models.Model):
         related_name = 'managed_groups'
     )    
 
-    name = models.CharField()
+    name = models.CharField(max_length = 50)
     created_at = models.DateTimeField(auto_now_add = True)
 
     class Meta:
