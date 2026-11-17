@@ -1,3 +1,4 @@
+{% load static %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -49,6 +50,12 @@
             font-weight: 700;
             color: var(--accent);
             margin-bottom: 14px;
+        }
+
+        .brand img {
+            display: block;
+            max-width: 100%;
+            height: auto;
         }
 
         .nav {
@@ -297,6 +304,7 @@
 <body>
     <div class = "shell">
         <aside class = "sidebar">
+            <div class = "brand"><img src="{% static 'abc_logo.png' %}" alt="Anamalai Brush Cutters"></div>
             <div class = "brand">Anamalai Brush Cutters</div>
             {% if user.is_authenticated %}
             <nav class = "nav">
@@ -310,7 +318,7 @@
         <main class = "main">
             <div class = "topbar">
                 {% if user.is_authenticated%}
-                <span class = "muted">Signed in as {{ user.username }} </span>
+                <span class = "muted">Welcome, {{ user.username }} &#128512;</span>
                 <form class = "inline-form" method = "post" action = "{% url 'logout' %}">
                     {% csrf_token %}
                     <button class = "btn" type = "submit">Logout</button>

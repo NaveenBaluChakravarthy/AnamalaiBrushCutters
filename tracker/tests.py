@@ -16,13 +16,65 @@ from .models import (
     Group,
     Invoice,
     InvoiceMemberWorkItem,
+    Machine,
     QueueEntry,
     Worker,
     WorkerPayment,
 )
 
 
+def create_machine(owner, chassis_number):
+    return Machine.objects.create(
+        owner=owner,
+        make='Test Make',
+        model='Test Model',
+        chassis_number=chassis_number,
+    )
+
+
 class NavigationTabsTests(TestCase):
+    def test_worker_create_form_shows_only_unassigned_owned_machines(self):
+        user = get_user_model().objects.create_user(username='worker-machine-form-test')
+        assigned_machine = create_machine(user, 'M-ASSIGNED')
+        available_machine = create_machine(user, 'M-AVAILABLE')
+        create_machine(get_user_model().objects.create_user(username='other-machine-owner'), 'M-OTHER')
+        Worker.objects.create(
+            owner=user,
+            name='Existing Worker',
+            bank_account_number='123',
+            bank_name='Test Bank',
+            bank_branch_code='001',
+            phone_number='555-0100',
+            machine_number=assigned_machine,
+        )
+        self.client.force_login(user)
+
+        response = self.client.get(reverse('tracker:worker-create'))
+
+        self.assertEqual(response.status_code, 200)
+        machine_field = response.context['form'].fields['machine_number']
+        self.assertEqual(list(machine_field.queryset), [available_machine])
+        self.assertContains(response, available_machine.chassis_number)
+        self.assertNotContains(response, assigned_machine.chassis_number)
+
+        worker_data = {
+            'name': 'New Worker',
+            'bank_account_number': '456',
+            'bank_name': 'Test Bank',
+            'bank_branch_code': '002',
+            'phone_number': '555-0101',
+            'machine_number': str(assigned_machine.pk),
+        }
+        invalid_response = self.client.post(reverse('tracker:worker-create'), worker_data)
+        self.assertEqual(invalid_response.status_code, 200)
+        self.assertIn('machine_number', invalid_response.context['form'].errors)
+
+        worker_data['machine_number'] = str(available_machine.pk)
+        response = self.client.post(reverse('tracker:worker-create'), worker_data)
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(Worker.objects.get(name='New Worker').machine_number, available_machine)
+
     def test_dashboard_calculates_worker_payables(self):
         user = get_user_model().objects.create_user(username='dashboard-test')
         worker = Worker.objects.create(
@@ -32,7 +84,7 @@ class NavigationTabsTests(TestCase):
             bank_name='Test Bank',
             bank_branch_code='001',
             phone_number='555-0100',
-            machine_number='M-1',
+            machine_number=create_machine(user, 'M-1'),
         )
         client = Client.objects.create(
             owner=user,
@@ -130,7 +182,7 @@ class NavigationTabsTests(TestCase):
             bank_name='Test Bank',
             bank_branch_code='001',
             phone_number='555-0100',
-            machine_number='M-1',
+            machine_number=create_machine(user, 'M-1'),
         )
         client = Client.objects.create(
             owner=user,
@@ -195,7 +247,7 @@ class NavigationTabsTests(TestCase):
             bank_name='Test Bank',
             bank_branch_code='001',
             phone_number='555-0141',
-            machine_number='M-6',
+            machine_number=create_machine(user, 'M-6'),
         )
         invoice = Invoice.objects.create(
             owner=user,
@@ -230,6 +282,8 @@ class NavigationTabsTests(TestCase):
         self.assertContains(response, '220.00')
         self.assertContains(response, 'window.print()')
         self.assertContains(response, '@media print')
+        self.assertContains(response, 'invoice-print-banner')
+        self.assertContains(response, '/static/abc_logo.png')
 
     def test_worker_summary_shows_id_and_records_payment(self):
         user = get_user_model().objects.create_user(username='worker-summary-payment-test')
@@ -241,7 +295,7 @@ class NavigationTabsTests(TestCase):
             bank_name='Test Bank',
             bank_branch_code='001',
             phone_number='555-0142',
-            machine_number='M-7',
+            machine_number=create_machine(user, 'M-7'),
         )
         self.client.force_login(user)
 
@@ -341,7 +395,7 @@ class NavigationTabsTests(TestCase):
             bank_name='Test Bank',
             bank_branch_code='001',
             phone_number='555-0121',
-            machine_number='M-2',
+            machine_number=create_machine(user, 'M-2'),
         )
         self.client.force_login(user)
 
@@ -392,7 +446,7 @@ class NavigationTabsTests(TestCase):
             bank_name='Test Bank',
             bank_branch_code='001',
             phone_number='555-0123',
-            machine_number='M-3',
+            machine_number=create_machine(user, 'M-3'),
         )
         invoice = Invoice.objects.create(
             owner=user,
@@ -471,7 +525,7 @@ class NavigationTabsTests(TestCase):
             bank_name='Test Bank',
             bank_branch_code='001',
             phone_number='555-0125',
-            machine_number='M-4',
+            machine_number=create_machine(user, 'M-4'),
         )
         invoice = Invoice.objects.create(
             owner=user,
@@ -543,7 +597,7 @@ class NavigationTabsTests(TestCase):
             bank_name='Test Bank',
             bank_branch_code='001',
             phone_number='555-0127',
-            machine_number='M-5',
+            machine_number=create_machine(user, 'M-5'),
         )
         invoice = Invoice.objects.create(
             owner=user,

@@ -27,7 +27,7 @@ class Worker(models.Model):
     bank_name = models.CharField(max_length = 120)
     bank_branch_code = models.CharField(max_length = 40)
     phone_number = models.CharField(max_length = 30)
-    machine_number = models.CharField(max_length = 50)
+    machine_number = models.OneToOneField('Machine', on_delete = models.PROTECT, related_name = 'worker')
     photo = models.ImageField(upload_to = "worker_photos/", null = True, blank = True)
     last_work_date = models.DateField(null = True, blank = True)
     last_session_one_start = models.TimeField(null = True, blank = True)

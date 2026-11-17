@@ -54,7 +54,7 @@
                     <td> {{ worker.phone_number }}</td>
                     <td> {% if worker.hourly_wage %}{{ worker.hourly_wage }}{% else %}<span class = "muted">-</span>{% endif %}</td>
                     <td> {% if worker.group %}{{ worker.group.name }}{% else %}<span class = "muted">-</span>{% endif %}</td>
-                    <td> {{ worker.machine_number }}</td>
+                    <td> {{ worker.machine_number.chassis_number }}</td>
                     <td> {{ worker.bank_name }}</td>
                     <td> {{ worker.bank_branch_code }}</td>
                     <td> {{ worker.bank_account_number }}</td>

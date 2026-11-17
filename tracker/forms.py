@@ -1,11 +1,17 @@
 from django import forms
 from django.utils import timezone
+from django.db.models import Q
 from .models import (Client, ClientPayment, Consumable, ConsumableCategory, ConsumablePayment, Group, 
             Invoice, Machine, QueueEntry, Worker, WorkerPayment)
 
 
+class MachineChoiceField(forms.ModelChoiceField):
+    def label_from_instance(self, obj):
+        return obj.chassis_number
+
+
 class WorkerForm(forms.ModelForm):
-    machine_number = forms.ChoiceField(choices = (), required = True)
+    machine_number = MachineChoiceField(queryset = Machine.objects.none(), required = True)
     hourly_wage = forms.DecimalField(max_digits = 10, decimal_places = 2, required = False)
 
     def __init__(self, *args, user = None, **kwargs):
@@ -13,23 +19,15 @@ class WorkerForm(forms.ModelForm):
 
         machines = Machine.objects.none()
         if user and user.is_authenticated:
-            machines = Machine.objects.filter(owner = user).order_by('make', 'model', 'machine_id')
-        
-        machine_choices = [
-            (
-                machine.chassis_number,
-                f'{machine.chassis_number}'
-            )
-            for machine in machines
-        ]
+            machines = Machine.objects.filter(owner = user)
+            if self.instance and self.instance.pk:
+                machines = machines.filter(Q(worker__isnull = True) | Q(worker = self.instance))
+            else:
+                machines = machines.filter(worker__isnull = True)
+            machines = machines.order_by('make', 'model', 'machine_id')
 
-        current_value = None
-        if self.instance and self.instance.pk:
-            current_value = self.instance.machine_number
-            if current_value and not any(value == current_value for value, _ in machine_choices):
-                machine_choices.insert(0, (current_value, current_value))
-
-        self.fields['machine_number'].choices = [('', 'Select a machine')] + machine_choices
+        self.fields['machine_number'].queryset = machines
+        self.fields['machine_number'].empty_label = 'Select a machine'
 
         groups = Group.objects.none()
         if user and user.is_authenticated:
