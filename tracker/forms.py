@@ -1,8 +1,9 @@
 from django import forms
+from django.forms import inlineformset_factory
 from django.utils import timezone
 from django.db.models import Q
 from .models import (Client, ClientPayment, Consumable, ConsumableCategory, ConsumablePayment, Group, 
-            Invoice, Machine, QueueEntry, Worker, WorkerPayment)
+            Invoice, InvoiceDate, Machine, QueueEntry, Worker, WorkerPayment)
 
 
 class MachineChoiceField(forms.ModelChoiceField):
@@ -186,26 +187,13 @@ class ConsumableForm(forms.ModelForm):
 
 
 class InvoiceForm(forms.ModelForm):
-    date = forms.DateField(
-        widget = forms.DateInput(attrs = {'type': 'date'}))
-    session_one_start = forms.TimeField(
-        required = False,
-        widget = forms.TimeInput(attrs = {'type': 'time'}),
-        input_formats = ['%H:%M'])
-    session_one_end = forms.TimeField(
-        required = False,
-        widget = forms.TimeInput(attrs = {'type': 'time'}),
-        input_formats = ['%H:%M'])
-    session_two_start = forms.TimeField(
-        required = False,
-        widget = forms.TimeInput(attrs = {'type': 'time'}),
-        input_formats = ['%H:%M'])
-    session_two_end = forms.TimeField(
-        required = False,
-        widget = forms.TimeInput(attrs = {'type': 'time'}),
-        input_formats = ['%H:%M'])  
-
-
+    client = forms.CharField(
+        required = True,
+        widget = forms.TextInput(attrs = {
+            'list': 'invoice-client-options',
+            'autocomplete': 'off',
+            'placeholder': 'Select a client or type a name',
+        }))
     def __init__(self, *args, user = None, **kwargs):
         super().__init__(*args, **kwargs)
 
@@ -217,60 +205,132 @@ class InvoiceForm(forms.ModelForm):
             groups = Group.objects.filter(owner = user).order_by('name')      
 
         self.fields['client'].queryset = clients
-        self.fields['group'].queryset = groups
-        self.fields['client'].empty_label = 'Select a client'
-        self.fields['group'].empty_label = 'Select a group'
+        self.client_options = list(clients)
+        if self.instance and self.instance.pk and self.instance.client_id:
+            self.fields['client'].initial = str(self.instance.client)
+
+
+    def clean_client(self):
+        value = self.cleaned_data['client'].strip()
+        if not value:
+            raise forms.ValidationError('Select or enter a client.')
+
+        clients = getattr(self.fields['client'], 'queryset', Client.objects.none())
+        client = None
+
+        if value.isdigit():
+            client = clients.filter(pk = int(value)).first()
+        if client is None:
+            client = clients.filter(client_id__iexact = value).first()
+        if client is None:
+            exact_matches = list(clients.filter(name__iexact = value))
+            if len(exact_matches) == 1:
+                client = exact_matches[0]
+        if client is None:
+            label_matches = [
+                item for item in clients
+                if str(item).casefold() == value.casefold()
+            ]
+            if len(label_matches) == 1:
+                client = label_matches[0]
+
+        if client is None:
+            raise forms.ValidationError('Enter a client name or client ID from the dropdown.')
+        return client
 
     
     def clean(self):
         cleaned_data = super().clean()
-
-        session_one_start = cleaned_data.get('session_one_start')
-        session_one_end = cleaned_data.get('session_one_end')
-        session_two_start = cleaned_data.get('session_two_start')
-        session_two_end = cleaned_data.get('session_two_end')
-
-        if bool(session_one_start) != bool(session_one_end):
-            self.add_error('session_one_end', 'Session 1 start and end times must both be set.')
-        if bool(session_two_start) != bool(session_two_end):
-            self.add_error('session_two_end', 'Session 2 start and end times must both be set.')
-
-        has_session_one = bool(session_one_start and session_one_end)
-        has_session_two = bool(session_two_start and session_two_end)
-        if not has_session_one and not has_session_two:
-            raise forms.ValidationError('Provide start and end times for atleast one session.')
-        if has_session_one and session_one_end <= session_one_start:
-            self.add_error('session_one_end', 'Session 1 end time must be after start time.')
-        if has_session_two and session_two_end <= session_two_start:
-            self.add_error('session_two_end', 'Session 2 end time must be after start time.')
-        if (
-            has_session_one
-            and has_session_two
-            and session_one_start < session_two_end
-            and session_two_start < session_one_end
-        ):
-            self.add_error('session_two_start', 'Session 1 and session 2 must not overlap.')
-
         return cleaned_data
 
 
     class Meta:
         model = Invoice
         fields = [
-            'date',
             'client',
             'client_hourly_rate',
+            'transport_charges',
+            'adjustments'
+        ]
+
+
+class InvoiceDateForm(forms.ModelForm):
+    date = forms.DateField(widget = forms.DateInput(attrs = {'type': 'date'}))
+    group = forms.ModelChoiceField(queryset = Group.objects.none(), empty_label = 'Select a group')
+    session_one_start = forms.TimeField(required = False, widget = forms.TimeInput(attrs = {'type': 'time'}))
+    session_one_end = forms.TimeField(required = False, widget = forms.TimeInput(attrs = {'type': 'time'}))
+    session_two_start = forms.TimeField(required = False, widget = forms.TimeInput(attrs = {'type': 'time'}))
+    session_two_end = forms.TimeField(required = False, widget = forms.TimeInput(attrs = {'type': 'time'}))
+
+    class Meta:
+        model = InvoiceDate
+        fields = [
+            'date',
             'group',
             'session_one_start',
             'session_one_end',
             'session_two_start',
             'session_two_end',
-            'transport_charges',
-            'adjustments'
         ]
-        widgets = {
-            "date": forms.DateInput(attrs = {"type": "date"})
-        }
+
+
+class InvoiceDateInlineFormSet(forms.BaseInlineFormSet):
+    def clean(self):
+        super().clean()
+        if any(self.errors):
+            return
+
+        dates = []
+        active_forms = []
+        for form in self.forms:
+            if not hasattr(form, 'cleaned_data') or form.cleaned_data.get('DELETE'):
+                continue
+            if not form.cleaned_data:
+                continue
+            date = form.cleaned_data.get('date')
+            if date:
+                active_forms.append(form)
+                if date in dates:
+                    raise forms.ValidationError('Each invoice date must be unique.')
+                dates.append(date)
+
+        if not active_forms:
+            raise forms.ValidationError('Add at least one invoice date.')
+
+        for form in active_forms:
+            data = form.cleaned_data
+            if not data.get('group'):
+                raise forms.ValidationError('Select a group for every invoice date.')
+            if not data.get('date'):
+                raise forms.ValidationError('Provide a date for every work block.')
+            s1_start = data.get('session_one_start')
+            s1_end = data.get('session_one_end')
+            s2_start = data.get('session_two_start')
+            s2_end = data.get('session_two_end')
+
+            if bool(s1_start) != bool(s1_end):
+                raise forms.ValidationError('Session 1 start and end times must both be set.')
+            if bool(s2_start) != bool(s2_end):
+                raise forms.ValidationError('Session 2 start and end times must both be set.')
+            if not (s1_start and s1_end) and not (s2_start and s2_end):
+                raise forms.ValidationError('Provide at least one session for every invoice date.')
+            if s1_start and s1_end and s1_end <= s1_start:
+                raise forms.ValidationError('Session 1 end time must be after start time.')
+            if s2_start and s2_end and s2_end <= s2_start:
+                raise forms.ValidationError('Session 2 end time must be after start time.')
+            if s1_start and s1_end and s2_start and s2_end:
+                if s1_start < s2_end and s2_start < s1_end:
+                    raise forms.ValidationError('Session 1 and session 2 must not overlap.')
+
+
+InvoiceDateFormSet = inlineformset_factory(
+    Invoice,
+    InvoiceDate,
+    form = InvoiceDateForm,
+    formset = InvoiceDateInlineFormSet,
+    extra = 1,
+    can_delete = True,
+)
 
 
 

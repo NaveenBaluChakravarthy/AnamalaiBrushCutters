@@ -247,6 +247,30 @@ class Invoice(models.Model):
         return f'Invoice #{self.pk} - {self.client_name} ({self.date})'
 
 
+class InvoiceDate(models.Model):
+    invoice = models.ForeignKey(
+        Invoice,
+        on_delete = models.CASCADE,
+        related_name = 'invoice_dates',
+    )
+    date = models.DateField()
+    group = models.ForeignKey(
+        Group,
+        on_delete = models.PROTECT,
+        related_name = 'invoice_dates',
+    )
+    session_one_start = models.TimeField(null = True, blank = True)
+    session_one_end = models.TimeField(null = True, blank = True)
+    session_two_start = models.TimeField(null = True, blank = True)
+    session_two_end = models.TimeField(null = True, blank = True)
+
+    class Meta:
+        ordering = ['date', 'id']
+
+    def __str__(self):
+        return str(self.date)
+
+
 class InvoiceMemberWorkItem(models.Model):
     invoice = models.ForeignKey(Invoice, on_delete = models.CASCADE, related_name = 'member_work_items')
     worker = models.ForeignKey(Worker, on_delete = models.PROTECT, related_name = 'invoice_work_items')    

@@ -1,6 +1,6 @@
 
 from decimal import Decimal
-from datetime import timedelta
+from datetime import date, timedelta
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
@@ -417,6 +417,11 @@ class NavigationTabsTests(TestCase):
                 'member_session_one_end[]': ['12:00'],
                 'member_session_two_start[]': [''],
                 'member_session_two_end[]': [''],
+                'member_worker_ids_1[]': [str(worker.pk)],
+                'member_session_one_start_1[]': ['10:00'],
+                'member_session_one_end_1[]': ['13:00'],
+                'member_session_two_start_1[]': [''],
+                'member_session_two_end_1[]': [''],
             },
         )
 
@@ -426,6 +431,77 @@ class NavigationTabsTests(TestCase):
         self.assertEqual(item.session_one_start.strftime('%H:%M'), '09:00')
         self.assertEqual(item.session_one_end.strftime('%H:%M'), '12:00')
         self.assertEqual(item.total_hours, 3)
+
+    def test_create_invoice_across_date_range_supports_typed_client(self):
+        user = get_user_model().objects.create_user(username='invoice-range-test')
+        client = Client.objects.create(
+            owner=user,
+            name='Range Test Client',
+            phone_number='555-0122',
+            farm_location='Test farm_location',
+            farm_size='1.00',
+        )
+        group = Group.objects.create(owner=user, name='Range Test Group')
+        worker = Worker.objects.create(
+            owner=user,
+            group=group,
+            name='Range Test Worker',
+            hourly_wage='20.00',
+            bank_account_number='123',
+            bank_name='Test Bank',
+            bank_branch_code='001',
+            phone_number='555-0123',
+            machine_number=create_machine(user, 'M-RANGE'),
+        )
+        self.client.force_login(user)
+
+        response = self.client.post(
+            reverse('tracker:invoice-create'),
+            {
+                'client': str(client),
+                'client_hourly_rate': '100.00',
+                'group': group.pk,
+                'transport_charges': '0.00',
+                'adjustments': '0.00',
+                'invoice_dates-TOTAL_FORMS': '2',
+                'invoice_dates-INITIAL_FORMS': '0',
+                'invoice_dates-MIN_NUM_FORMS': '0',
+                'invoice_dates-MAX_NUM_FORMS': '1000',
+                'invoice_dates-0-date': '2026-11-24',
+                'invoice_dates-0-group': str(group.pk),
+                'invoice_dates-0-session_one_start': '09:00',
+                'invoice_dates-0-session_one_end': '12:00',
+                'invoice_dates-0-session_two_start': '',
+                'invoice_dates-0-session_two_end': '',
+                'invoice_dates-1-date': '2026-11-25',
+                'invoice_dates-1-group': str(group.pk),
+                'invoice_dates-1-session_one_start': '10:00',
+                'invoice_dates-1-session_one_end': '13:00',
+                'invoice_dates-1-session_two_start': '',
+                'invoice_dates-1-session_two_end': '',
+                'member_worker_ids[]': [str(worker.pk)],
+                'member_session_one_start[]': ['09:00'],
+                'member_session_one_end[]': ['12:00'],
+                'member_session_two_start[]': [''],
+                'member_session_two_end[]': [''],
+                'member_worker_ids_1[]': [str(worker.pk)],
+                'member_session_one_start_1[]': ['10:00'],
+                'member_session_one_end_1[]': ['13:00'],
+                'member_session_two_start_1[]': [''],
+                'member_session_two_end_1[]': [''],
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        invoice = Invoice.objects.get(client=client)
+        self.assertEqual(invoice.date.isoformat(), '2026-11-24')
+        self.assertEqual(invoice.invoice_dates.count(), 2)
+        items = list(invoice.member_work_items.order_by('work_date'))
+        self.assertEqual([item.work_date for item in items], [
+            date(2026, 11, 24),
+            date(2026, 11, 25),
+        ])
+        self.assertEqual(items[0].session_one_start.strftime('%H:%M'), '09:00')
+        self.assertEqual(items[1].session_one_start.strftime('%H:%M'), '10:00')
 
     def test_update_invoice_edits_existing_invoice_and_member_work(self):
         user = get_user_model().objects.create_user(username='invoice-update-test')
