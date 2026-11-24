@@ -37,6 +37,7 @@ urlpatterns = [
     path('invoices/', views.invoices_tab.as_view('list'), name = 'invoice-list'),
     path('invoices/new/', views.invoices_tab.as_view('create'), name = 'invoice-create'),
     path('invoices/<int:pk>/edit/', views.invoices_tab.as_view('update'), name = 'invoice-update'),
+    path('invoices/<int:pk>/dates/<int:date_pk>/delete/', views.invoices_tab.as_view('delete_date'), name = 'invoice-date-delete'),
     path('invoices/<int:pk>/summary/', views.invoices_tab.as_view('summary'), name = 'invoice-summary'),
     path('invoices/<int:pk>/payment/', views.invoices_tab.as_view('payment'), name = 'invoice-payment'),
 

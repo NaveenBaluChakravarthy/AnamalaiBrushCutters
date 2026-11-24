@@ -11,7 +11,9 @@
 </div>
 
 <div class = "card" style = "max-width: 1200px">
-    <form method = "post" id = "invoice-form">
+    <form method = "post" id = "invoice-form"
+          data-invoice-id="{{ invoice_pk }}"
+          data-date-delete-url="{% url 'tracker:invoice-date-delete' 0 0 %}">
         {% csrf_token %}
         {% if form.non_field_errors %}
         <div style = "color: var(--danger); margin-bottom: 8px; font-size: 0.84rem;"> {{ form.non_field_errors|striptags }} </div>
@@ -54,13 +56,17 @@
                 <div class="invoice-date-row" data-date-index="{{ forloop.counter0 }}" style="display: grid; gap: 8px; padding: 10px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface);">
                     <div style="display: grid; grid-template-columns: repeat(7, minmax(120px, 1fr)); gap: 6px; align-items: end;">
                         {% for hidden in date_form.hidden_fields %}{{ hidden }}{% endfor %}
+                        <div style="display: none;">{{ date_form.DELETE }}</div>
                         {% for field in date_form.visible_fields %}
+                        {% if field.name != 'DELETE' %}
                         <div class="field" style="margin-bottom: 0;">
                             <label for="{{ field.id_for_label }}" style="font-size: 0.76rem;">{{ field.label }}</label>
                             {{ field }}
                             {% if field.errors %}<div style="color: var(--danger); font-size: 0.84rem;">{{ field.errors|striptags }}</div>{% endif %}
                         </div>
+                        {% endif %}
                         {% endfor %}
+                        <button type="button" class="btn btn-danger btn-compact remove-invoice-date">Remove date</button>
                     </div>
                     <div class="date-member-work-items" style="display: grid; gap: 6px;"></div>
                 </div>
@@ -130,7 +136,9 @@
     function updateEmptyState(row) {
         const container = row.querySelector('.date-member-work-items');
         const empty = row.querySelector('.date-member-empty');
-        empty.style.display = container.children.length ? 'none' : 'block';
+        if (empty) {
+            empty.style.display = container.children.length ? 'none' : 'block';
+        }
     }
 
     function repopulate(row, preserveExisting) {
@@ -153,12 +161,93 @@
     }
 
     function bindRow(row) {
+        const deleteInput = field(row, 'DELETE');
+        if (deleteInput && deleteInput.checked) {
+            row.hidden = true;
+            return;
+        }
         const groupInput = field(row, 'group');
         [groupInput, field(row, 'session_one_start'), field(row, 'session_one_end'), field(row, 'session_two_start'), field(row, 'session_two_end')]
             .filter(Boolean).forEach(input => {
                 input.addEventListener('change', () => repopulate(row, false));
             });
+        row.querySelector('.remove-invoice-date').addEventListener('click', function () {
+            removeDateImmediately(row, this);
+        });
         repopulate(row, true);
+    }
+
+    function reindexDateRows() {
+        const rows = Array.from(document.querySelectorAll('.invoice-date-row'));
+        rows.forEach(function (row, newIndex) {
+            const oldIndex = Number(row.dataset.dateIndex);
+            if (oldIndex !== newIndex) {
+                row.querySelectorAll('[name], [id]').forEach(function (input) {
+                    if (input.name) {
+                        input.name = input.name.replace(
+                            new RegExp('invoice_dates-' + oldIndex + '-', 'g'),
+                            'invoice_dates-' + newIndex + '-'
+                        );
+                        input.name = input.name.replace(
+                            new RegExp('_' + oldIndex + '\\[\\]$'),
+                            '_' + newIndex + '[]'
+                        );
+                    }
+                    if (input.id) {
+                        input.id = input.id.replace(
+                            new RegExp('id_invoice_dates-' + oldIndex + '-', 'g'),
+                            'id_invoice_dates-' + newIndex + '-'
+                        );
+                    }
+                });
+                row.dataset.dateIndex = String(newIndex);
+            }
+        });
+        document.querySelector('[name="invoice_dates-TOTAL_FORMS"]').value = String(rows.length);
+    }
+
+    async function removeDateImmediately(row, button) {
+        const rows = Array.from(document.querySelectorAll('.invoice-date-row'));
+        if (rows.length <= 1) {
+            window.alert('An invoice must have at least one work date.');
+            return;
+        }
+
+        const index = Number(row.dataset.dateIndex);
+        const idInput = field(row, 'id');
+        const dateId = idInput ? idInput.value : '';
+        const invoiceId = document.getElementById('invoice-form').dataset.invoiceId;
+        button.disabled = true;
+
+        try {
+            if (invoiceId && dateId) {
+                const url = document.getElementById('invoice-form').dataset.dateDeleteUrl
+                    .replace('/invoices/0/dates/0/delete/', `/invoices/${invoiceId}/dates/${dateId}/delete/`);
+                const csrfToken = document.querySelector('[name="csrfmiddlewaretoken"]').value;
+                const response = await fetch(url, {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: {
+                        'X-CSRFToken': csrfToken,
+                        'Accept': 'application/json',
+                    },
+                });
+                const result = await response.json();
+                if (!response.ok) {
+                    throw new Error(result.error || 'Could not remove the work date.');
+                }
+
+                const initialForms = document.querySelector('[name="invoice_dates-INITIAL_FORMS"]');
+                initialForms.value = String(Math.max(0, Number(initialForms.value) - 1));
+            }
+
+            existingRowsByDate.splice(index, 1);
+            row.remove();
+            reindexDateRows();
+        } catch (error) {
+            button.disabled = false;
+            window.alert(error.message || 'Could not remove the work date. Please try again.');
+        }
     }
 
     document.querySelectorAll('.invoice-date-row').forEach(bindRow);
@@ -180,6 +269,7 @@
         });
         document.getElementById('invoice-date-rows').appendChild(clone);
         document.querySelector('[name="invoice_dates-TOTAL_FORMS"]').value = String(index + 1);
+        existingRowsByDate.push([]);
         bindRow(clone);
     });
 

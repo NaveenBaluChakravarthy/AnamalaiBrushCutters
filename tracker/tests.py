@@ -564,6 +564,161 @@ class NavigationTabsTests(TestCase):
         self.assertEqual(items[0].session_one_start.strftime('%H:%M'), '09:00')
         self.assertEqual(items[1].session_one_start.strftime('%H:%M'), '10:00')
 
+    def test_update_invoice_removes_marked_date_and_its_work_items(self):
+        user = get_user_model().objects.create_user(username='invoice-delete-date-test')
+        client = Client.objects.create(
+            owner=user,
+            name='Delete Date Client',
+            phone_number='555-0134',
+            farm_location='Test farm',
+            farm_size='1.00',
+        )
+        group = Group.objects.create(owner=user, name='Delete Date Group')
+        worker = Worker.objects.create(
+            owner=user,
+            group=group,
+            name='Delete Date Worker',
+            hourly_wage='20.00',
+            bank_account_number='123',
+            bank_name='Test Bank',
+            bank_branch_code='001',
+            phone_number='555-0135',
+            machine_number=create_machine(user, 'M-DELETE-DATE'),
+        )
+        invoice = Invoice.objects.create(
+            owner=user,
+            date=date(2026, 11, 24),
+            client=client,
+            client_hourly_rate='100.00',
+            group=group,
+            transport_charges='0.00',
+        )
+        invoice_dates = [
+            InvoiceDate.objects.create(
+                invoice=invoice,
+                date=date(2026, 11, day),
+                group=group,
+                session_one_start='09:00',
+                session_one_end='12:00',
+            )
+            for day in (24, 25)
+        ]
+        for invoice_date in invoice_dates:
+            InvoiceMemberWorkItem.objects.create(
+                invoice=invoice,
+                worker=worker,
+                work_date=invoice_date.date,
+                group_name=group.name,
+                hourly_rate='100.00',
+                worker_hourly_wage='20.00',
+                session_one_start='09:00',
+                session_one_end='12:00',
+                total_hours='3.0000',
+            )
+        self.client.force_login(user)
+
+        response = self.client.post(
+            reverse('tracker:invoice-update', args=[invoice.pk]),
+            {
+                'client': str(client),
+                'client_hourly_rate': '100.00',
+                'transport_charges': '0.00',
+                'adjustments': '0.00',
+                'invoice_dates-TOTAL_FORMS': '2',
+                'invoice_dates-INITIAL_FORMS': '2',
+                'invoice_dates-MIN_NUM_FORMS': '0',
+                'invoice_dates-MAX_NUM_FORMS': '1000',
+                'invoice_dates-0-id': str(invoice_dates[0].pk),
+                'invoice_dates-0-date': '2026-11-24',
+                'invoice_dates-0-group': str(group.pk),
+                'invoice_dates-0-session_one_start': '09:00',
+                'invoice_dates-0-session_one_end': '12:00',
+                'invoice_dates-0-session_two_start': '',
+                'invoice_dates-0-session_two_end': '',
+                'invoice_dates-1-id': str(invoice_dates[1].pk),
+                'invoice_dates-1-date': '2026-11-25',
+                'invoice_dates-1-group': str(group.pk),
+                'invoice_dates-1-session_one_start': '09:00',
+                'invoice_dates-1-session_one_end': '12:00',
+                'invoice_dates-1-session_two_start': '',
+                'invoice_dates-1-session_two_end': '',
+                'invoice_dates-1-DELETE': 'on',
+                'member_worker_ids_0[]': [str(worker.pk)],
+                'member_session_one_start_0[]': ['09:00'],
+                'member_session_one_end_0[]': ['12:00'],
+                'member_session_two_start_0[]': [''],
+                'member_session_two_end_0[]': [''],
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(invoice.invoice_dates.count(), 1)
+        remaining_item = invoice.member_work_items.get()
+        self.assertEqual(remaining_item.work_date, date(2026, 11, 24))
+
+    def test_invoice_date_delete_endpoint_removes_date_and_work_immediately(self):
+        user = get_user_model().objects.create_user(username='invoice-delete-immediate-test')
+        client = Client.objects.create(
+            owner=user,
+            name='Immediate Delete Client',
+            phone_number='555-0136',
+            farm_location='Test farm',
+            farm_size='1.00',
+        )
+        group = Group.objects.create(owner=user, name='Immediate Delete Group')
+        worker = Worker.objects.create(
+            owner=user,
+            group=group,
+            name='Immediate Delete Worker',
+            hourly_wage='20.00',
+            bank_account_number='123',
+            bank_name='Test Bank',
+            bank_branch_code='001',
+            phone_number='555-0137',
+            machine_number=create_machine(user, 'M-DELETE-IMMEDIATE'),
+        )
+        invoice = Invoice.objects.create(
+            owner=user,
+            date=date(2026, 11, 24),
+            client=client,
+            client_hourly_rate='100.00',
+            group=group,
+            transport_charges='0.00',
+        )
+        dates = [
+            InvoiceDate.objects.create(
+                invoice=invoice,
+                date=date(2026, 11, day),
+                group=group,
+                session_one_start='09:00',
+                session_one_end='12:00',
+            )
+            for day in (24, 25)
+        ]
+        for invoice_date in dates:
+            InvoiceMemberWorkItem.objects.create(
+                invoice=invoice,
+                worker=worker,
+                work_date=invoice_date.date,
+                group_name=group.name,
+                hourly_rate='100.00',
+                worker_hourly_wage='20.00',
+                session_one_start='09:00',
+                session_one_end='12:00',
+                total_hours='3.0000',
+            )
+        self.client.force_login(user)
+
+        response = self.client.post(
+            reverse('tracker:invoice-date-delete', args=[invoice.pk, dates[1].pk]),
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(InvoiceDate.objects.filter(pk=dates[1].pk).exists())
+        self.assertFalse(invoice.member_work_items.filter(work_date=date(2026, 11, 25)).exists())
+        invoice.refresh_from_db()
+        self.assertEqual(invoice.date, date(2026, 11, 24))
+
     def test_member_work_item_accepts_html_and_clock_time_formats(self):
         user = get_user_model().objects.create_user(username='invoice-time-format-test')
         client = Client.objects.create(

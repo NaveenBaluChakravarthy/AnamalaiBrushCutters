@@ -2,6 +2,7 @@ from datetime import datetime
 from decimal import Decimal
 import re
 
+from django.http import JsonResponse
 from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from ..forms import ClientPaymentForm, InvoiceForm, InvoiceDateFormSet
@@ -95,6 +96,7 @@ class InvoicesTab(OwnerScopedCrudTab):
         return {
             'form': form,
             'page_title': page_title,
+            'invoice_pk': instance.pk if instance else '',
             'group_members_data': group_members_data,
             'existing_member_rows_by_date': existing_member_rows_by_date,
             'client_options': form.client_options,
@@ -137,7 +139,7 @@ class InvoicesTab(OwnerScopedCrudTab):
         rows_by_date = {}
 
         active_forms = [
-            form for form in date_formset.forms
+            (form_index, form) for form_index, form in enumerate(date_formset.forms)
             if hasattr(form, 'cleaned_data')
             and form.cleaned_data
             and not form.cleaned_data.get('DELETE')
@@ -145,7 +147,7 @@ class InvoicesTab(OwnerScopedCrudTab):
         if not active_forms:
             return None, ['At least one work date is required.']
 
-        for date_index, date_form in enumerate(active_forms):
+        for date_index, date_form in active_forms:
             data = date_form.cleaned_data
             group = data['group']
             suffix = str(date_index)
@@ -237,7 +239,7 @@ class InvoicesTab(OwnerScopedCrudTab):
                     'session_two_end': s2_end,
                     'total_hours': total_hours,
                 })
-            rows_by_date[date_index] = date_rows
+            rows_by_date[(data['date'], group.pk)] = date_rows
 
         return rows_by_date, []
                 
@@ -247,8 +249,9 @@ class InvoicesTab(OwnerScopedCrudTab):
 
         new_items = []
         invoice_dates = list(instance.invoice_dates.all())
-        for date_index, invoice_date in enumerate(invoice_dates):
-            for row in rows_by_date.get(date_index, []):
+        for invoice_date in invoice_dates:
+            date_key = (invoice_date.date, invoice_date.group_id)
+            for row in rows_by_date.get(date_key, []):
                 worker = row['worker']
                 new_items.append(
                     InvoiceMemberWorkItem(
@@ -287,6 +290,36 @@ class InvoicesTab(OwnerScopedCrudTab):
 
     def list(self, request):
         return render(request, self.list_template, self.get_list_context(request))
+
+
+    def delete_date(self, request, pk, date_pk):
+        if request.method != 'POST':
+            return JsonResponse({'error': 'POST required.'}, status=405)
+
+        invoice = get_object_or_404(self.get_queryset(request), pk=pk)
+        invoice_date = get_object_or_404(invoice.invoice_dates.all(), pk=date_pk)
+        remaining_date = invoice.invoice_dates.exclude(pk=date_pk).order_by('date', 'id').first()
+        if remaining_date is None:
+            return JsonResponse({'error': 'An invoice must have at least one work date.'}, status=400)
+
+        with transaction.atomic():
+            invoice.member_work_items.filter(work_date=invoice_date.date).delete()
+            invoice_date.delete()
+            invoice.date = remaining_date.date
+            invoice.group = remaining_date.group
+            invoice.session_one_start = remaining_date.session_one_start
+            invoice.session_one_end = remaining_date.session_one_end
+            invoice.session_two_start = remaining_date.session_two_start
+            invoice.session_two_end = remaining_date.session_two_end
+            invoice.save(update_fields=[
+                'date',
+                'group',
+                'session_one_start',
+                'session_one_end',
+                'session_two_start',
+                'session_two_end',
+            ])
+        return JsonResponse({'deleted': True})
 
 
     def _get_date_formset(self, request, instance=None):
