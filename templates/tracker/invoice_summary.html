@@ -267,7 +267,8 @@
             <table class = "invoice-table">
                 <thead>
                     <tr>
-                        <th>Worker</th>
+                        <th>Date</th>
+                        <th>Workers</th>
                         <th>Session 1</th>
                         <th>Session 2</th>
                         <th>Hours</th>
@@ -276,18 +277,19 @@
                     </tr>
                 </thead>
                 <tbody>
-                    {% for row in member_rows %}
+                    {% for row in work_data %}
                     <tr>
-                        <td>{{ row.item.worker.name }}<br><span class = "muted">{{ row.item.worker.worker_id }}</span></td>
-                        <td>{% if row.item.session_one_start %}{{ row.item.session_one_start|time:"H:i" }} – {{ row.item.session_one_end|time:"H:i" }}{% else %}-{% endif %}</td>
-                        <td>{% if row.item.session_two_start %}{{ row.item.session_two_start|time:"H:i" }} – {{ row.item.session_two_end|time:"H:i" }}{% else %}-{% endif %}</td>
+                        <td>{{ row.work_date|date:"F j, Y" }}</td>
+                        <td>{{ row.worker_count }}</td>
+                        <td>{% if row.session_one_start %}{{ row.session_one_start|time:"H:i" }} – {{ row.session_one_end|time:"H:i" }}{% else %}-{% endif %}</td>
+                        <td>{% if row.session_two_start %}{{ row.session_two_start|time:"H:i" }} – {{ row.session_two_end|time:"H:i" }}{% else %}-{% endif %}</td>
                         <td>{{ row.hours|floatformat:2 }}</td>
-                        <td>{{ row.item.hourly_rate }}</td>
-                        <td>{{ row.subtotal }}</td>
+                        <td>{{ row.hourly_rate }}</td>
+                        <td>{{ row.subtotal|floatformat:2 }}</td>
                     </tr>
                     {% empty %}
                     <tr>
-                        <td colspan = "6" class = "muted">No worker work items found for this invoice.</td>
+                        <td colspan = "7" class = "muted">No worker work items found for this invoice.</td>
                     </tr>
                     {% endfor %}
                 </tbody>

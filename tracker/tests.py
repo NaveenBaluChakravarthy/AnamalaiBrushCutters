@@ -278,13 +278,69 @@ class NavigationTabsTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Printable Client')
-        self.assertContains(response, 'Printable Worker')
+        self.assertContains(response, 'Workers')
+        self.assertContains(response, '<td>1</td>', html=True)
         self.assertContains(response, 'Grand total')
         self.assertContains(response, '220.00')
         self.assertContains(response, 'window.print()')
         self.assertContains(response, '@media print')
         self.assertContains(response, 'invoice-print-banner')
         self.assertContains(response, '/static/abc_logo.png')
+
+    def test_invoice_summary_groups_by_date_and_session_timings(self):
+        user = get_user_model().objects.create_user(username='invoice-summary-grouped-test')
+        client = Client.objects.create(
+            owner=user,
+            name='Grouped Client',
+            phone_number='555-0142',
+            farm_location='Grouped farm',
+            farm_size='2.00',
+        )
+        group = Group.objects.create(owner=user, name='Grouped Group')
+        workers = [
+            Worker.objects.create(
+                owner=user,
+                group=group,
+                name=f'Grouped Worker {index}',
+                hourly_wage='20.00',
+                bank_account_number=f'123{index}',
+                bank_name='Test Bank',
+                bank_branch_code='001',
+                phone_number=f'555-014{index}',
+                machine_number=create_machine(user, f'M-G{index}'),
+            )
+            for index in (1, 2)
+        ]
+        invoice = Invoice.objects.create(
+            owner=user,
+            date=timezone.localdate(),
+            client=client,
+            client_hourly_rate='100.00',
+            group=group,
+            transport_charges='0.00',
+        )
+        for worker in workers:
+            InvoiceMemberWorkItem.objects.create(
+                invoice=invoice,
+                worker=worker,
+                work_date=invoice.date,
+                group_name=group.name,
+                hourly_rate='100.00',
+                worker_hourly_wage='20.00',
+                session_one_start='09:00',
+                session_one_end='11:00',
+                total_hours='2.0000',
+            )
+        self.client.force_login(user)
+
+        response = self.client.get(reverse('tracker:invoice-summary', args=[invoice.pk]))
+
+        self.assertEqual(response.status_code, 200)
+        work_data = response.context['work_data']
+        self.assertEqual(len(work_data), 1)
+        self.assertEqual(work_data[0]['worker_count'], 2)
+        self.assertEqual(work_data[0]['hours'], Decimal('4.00'))
+        self.assertEqual(work_data[0]['subtotal'], Decimal('400.00'))
 
     def test_worker_summary_shows_id_and_records_payment(self):
         user = get_user_model().objects.create_user(username='worker-summary-payment-test')
@@ -507,6 +563,164 @@ class NavigationTabsTests(TestCase):
         ])
         self.assertEqual(items[0].session_one_start.strftime('%H:%M'), '09:00')
         self.assertEqual(items[1].session_one_start.strftime('%H:%M'), '10:00')
+
+    def test_member_work_item_accepts_html_and_clock_time_formats(self):
+        user = get_user_model().objects.create_user(username='invoice-time-format-test')
+        client = Client.objects.create(
+            owner=user,
+            name='Time Format Client',
+            phone_number='555-0130',
+            farm_location='Test farm',
+            farm_size='1.00',
+        )
+        group = Group.objects.create(owner=user, name='Time Format Group')
+        worker = Worker.objects.create(
+            owner=user,
+            group=group,
+            name='W1',
+            hourly_wage='20.00',
+            bank_account_number='123',
+            bank_name='Test Bank',
+            bank_branch_code='001',
+            phone_number='555-0131',
+            machine_number=create_machine(user, 'M-TIME'),
+        )
+        self.client.force_login(user)
+
+        response = self.client.post(
+            reverse('tracker:invoice-create'),
+            {
+                'client': str(client),
+                'client_hourly_rate': '100.00',
+                'transport_charges': '0.00',
+                'adjustments': '0.00',
+                'invoice_dates-TOTAL_FORMS': '1',
+                'invoice_dates-INITIAL_FORMS': '0',
+                'invoice_dates-MIN_NUM_FORMS': '0',
+                'invoice_dates-MAX_NUM_FORMS': '1000',
+                'invoice_dates-0-date': timezone.localdate().isoformat(),
+                'invoice_dates-0-group': str(group.pk),
+                'invoice_dates-0-session_one_start': '08:00',
+                'invoice_dates-0-session_one_end': '10:00',
+                'invoice_dates-0-session_two_start': '13:00',
+                'invoice_dates-0-session_two_end': '16:30',
+                'member_worker_ids[]': [str(worker.pk)],
+                'member_session_one_start[]': ['08:00'],
+                'member_session_one_end[]': ['10:00:00'],
+                'member_session_two_start[]': ['1:00 PM'],
+                'member_session_two_end[]': ['04:30 PM'],
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        item = InvoiceMemberWorkItem.objects.get(invoice__client=client)
+        self.assertEqual(item.session_one_end.strftime('%H:%M'), '10:00')
+        self.assertEqual(item.session_two_start.strftime('%H:%M'), '13:00')
+        self.assertEqual(item.session_two_end.strftime('%H:%M'), '16:30')
+
+    def test_member_session_two_end_accepts_custom_time_not_default(self):
+        user = get_user_model().objects.create_user(username='invoice-session-two-test')
+        client = Client.objects.create(
+            owner=user,
+            name='Session Two Client',
+            phone_number='555-0126',
+            farm_location='Test farm',
+            farm_size='1.00',
+        )
+        group = Group.objects.create(owner=user, name='Session Two Group')
+        worker = Worker.objects.create(
+            owner=user,
+            group=group,
+            name='Session Two Worker',
+            hourly_wage='20.00',
+            bank_account_number='123',
+            bank_name='Test Bank',
+            bank_branch_code='001',
+            phone_number='555-0127',
+            machine_number=create_machine(user, 'M-S2'),
+        )
+        self.client.force_login(user)
+
+        response = self.client.post(
+            reverse('tracker:invoice-create'),
+            {
+                'client': str(client),
+                'client_hourly_rate': '100.00',
+                'transport_charges': '0.00',
+                'adjustments': '0.00',
+                'invoice_dates-TOTAL_FORMS': '1',
+                'invoice_dates-INITIAL_FORMS': '0',
+                'invoice_dates-MIN_NUM_FORMS': '0',
+                'invoice_dates-MAX_NUM_FORMS': '1000',
+                'invoice_dates-0-date': timezone.localdate().isoformat(),
+                'invoice_dates-0-group': str(group.pk),
+                'invoice_dates-0-session_one_start': '',
+                'invoice_dates-0-session_one_end': '',
+                'invoice_dates-0-session_two_start': '13:00',
+                'invoice_dates-0-session_two_end': '16:30',
+                'member_worker_ids[]': [str(worker.pk)],
+                'member_session_one_start[]': [''],
+                'member_session_one_end[]': [''],
+                'member_session_two_start[]': ['13:00'],
+                'member_session_two_end[]': ['16:30'],
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        item = InvoiceMemberWorkItem.objects.get(invoice__client=client)
+        self.assertEqual(item.session_two_start.strftime('%H:%M'), '13:00')
+        self.assertEqual(item.session_two_end.strftime('%H:%M'), '16:30')
+        self.assertEqual(item.total_hours, Decimal('3.5000'))
+
+    def test_invoice_submit_uses_date_session_fallback_on_first_click(self):
+        user = get_user_model().objects.create_user(username='invoice-first-click-test')
+        client = Client.objects.create(
+            owner=user,
+            name='First Click Client',
+            phone_number='555-0128',
+            farm_location='Test farm',
+            farm_size='1.00',
+        )
+        group = Group.objects.create(owner=user, name='First Click Group')
+        worker = Worker.objects.create(
+            owner=user,
+            group=group,
+            name='First Click Worker',
+            hourly_wage='20.00',
+            bank_account_number='123',
+            bank_name='Test Bank',
+            bank_branch_code='001',
+            phone_number='555-0129',
+            machine_number=create_machine(user, 'M-FIRST'),
+        )
+        self.client.force_login(user)
+
+        response = self.client.post(
+            reverse('tracker:invoice-create'),
+            {
+                'client': str(client),
+                'client_hourly_rate': '100.00',
+                'transport_charges': '0.00',
+                'adjustments': '0.00',
+                'invoice_dates-TOTAL_FORMS': '1',
+                'invoice_dates-INITIAL_FORMS': '0',
+                'invoice_dates-MIN_NUM_FORMS': '0',
+                'invoice_dates-MAX_NUM_FORMS': '1000',
+                'invoice_dates-0-date': timezone.localdate().isoformat(),
+                'invoice_dates-0-group': str(group.pk),
+                'invoice_dates-0-session_one_start': '',
+                'invoice_dates-0-session_one_end': '',
+                'invoice_dates-0-session_two_start': '12:30',
+                'invoice_dates-0-session_two_end': '17:15',
+                'member_worker_ids[]': [str(worker.pk)],
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        item = InvoiceMemberWorkItem.objects.get(invoice__client=client)
+        self.assertEqual(item.session_two_start.strftime('%H:%M'), '12:30')
+        self.assertEqual(item.session_two_end.strftime('%H:%M'), '17:15')
+        self.assertEqual(item.total_hours, Decimal('4.7500'))
 
     def test_update_invoice_edits_existing_invoice_and_member_work(self):
         user = get_user_model().objects.create_user(username='invoice-update-test')

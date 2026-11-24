@@ -247,12 +247,12 @@ class InvoiceForm(forms.ModelForm):
 
 
 class InvoiceDateForm(forms.ModelForm):
-    date = forms.DateField(widget = forms.DateInput(attrs = {'type': 'date'}))
+    date = forms.DateField(widget = forms.DateInput(attrs = {'type': 'date', 'autocomplete': 'off'}))
     group = forms.ModelChoiceField(queryset = Group.objects.none(), empty_label = 'Select a group')
-    session_one_start = forms.TimeField(required = False, widget = forms.TimeInput(attrs = {'type': 'time'}))
-    session_one_end = forms.TimeField(required = False, widget = forms.TimeInput(attrs = {'type': 'time'}))
-    session_two_start = forms.TimeField(required = False, widget = forms.TimeInput(attrs = {'type': 'time'}))
-    session_two_end = forms.TimeField(required = False, widget = forms.TimeInput(attrs = {'type': 'time'}))
+    session_one_start = forms.TimeField(required = False, widget = forms.TimeInput(attrs = {'type': 'time', 'autocomplete': 'off'}))
+    session_one_end = forms.TimeField(required = False, widget = forms.TimeInput(attrs = {'type': 'time', 'autocomplete': 'off'}))
+    session_two_start = forms.TimeField(required = False, widget = forms.TimeInput(attrs = {'type': 'time', 'autocomplete': 'off'}))
+    session_two_end = forms.TimeField(required = False, widget = forms.TimeInput(attrs = {'type': 'time', 'autocomplete': 'off'}))
 
     class Meta:
         model = InvoiceDate

@@ -1,5 +1,6 @@
 from datetime import datetime
 from decimal import Decimal
+import re
 
 from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
@@ -77,8 +78,6 @@ class InvoicesTab(OwnerScopedCrudTab):
 
     def _form_context(self, request, form, date_formset, page_title, instance=None):
         group_members_data = self.get_member_payload(request)
-        existing_member_rows = []
-        existing_rows_by_worker = {}
         existing_member_rows_by_date = []
         if instance is not None:
             for invoice_date in instance.invoice_dates.select_related('group').prefetch_related('invoice__member_work_items__worker'):
@@ -93,22 +92,10 @@ class InvoicesTab(OwnerScopedCrudTab):
                     })
                 existing_member_rows_by_date.append(date_rows)
 
-            for item in instance.member_work_items.select_related('worker'):
-                if item.worker_id not in existing_rows_by_worker:
-                    existing_rows_by_worker[item.worker_id] = {
-                        'worker_id': item.worker_id,
-                        'session_one_start': item.session_one_start.strftime('%H:%M') if item.session_one_start else '',
-                        'session_one_end': item.session_one_end.strftime('%H:%M') if item.session_one_end else '',
-                        'session_two_start': item.session_two_start.strftime('%H:%M') if item.session_two_start else '',
-                        'session_two_end': item.session_two_end.strftime('%H:%M') if item.session_two_end else '',
-                    }
-            existing_member_rows = list(existing_rows_by_worker.values())
-
         return {
             'form': form,
             'page_title': page_title,
             'group_members_data': group_members_data,
-            'existing_member_rows': existing_member_rows,
             'existing_member_rows_by_date': existing_member_rows_by_date,
             'client_options': form.client_options,
             'date_formset': date_formset,
@@ -126,7 +113,25 @@ class InvoicesTab(OwnerScopedCrudTab):
     def _parse_time_or_none(self, time_str):
         if not time_str:
             return None
-        return datetime.strptime(time_str, '%H:%M').time()
+        value = str(time_str).strip()
+
+        if re.fullmatch(r'(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?', value):
+            return datetime.strptime(
+                value.split('.')[0],
+                '%H:%M:%S' if len(value.split(':')) == 3 else '%H:%M',
+            ).time()
+
+        match = re.fullmatch(r'(1[0-2]|0?[1-9]):([0-5]\d)\s*([AaPp][Mm])', value)
+        if match:
+            hour = int(match.group(1))
+            minute = int(match.group(2))
+            if match.group(3).upper() == 'PM' and hour != 12:
+                hour += 12
+            if match.group(3).upper() == 'AM' and hour == 12:
+                hour = 0
+            return datetime.strptime(f'{hour:02d}:{minute:02d}', '%H:%M').time()
+
+        raise ValueError('Invalid time')
 
     def _extract_member_rows(self, request, invoice, date_formset):
         rows_by_date = {}
@@ -144,6 +149,12 @@ class InvoicesTab(OwnerScopedCrudTab):
             data = date_form.cleaned_data
             group = data['group']
             suffix = str(date_index)
+            date_fallback_times = {
+                'session_one_start': data.get('session_one_start'),
+                'session_one_end': data.get('session_one_end'),
+                'session_two_start': data.get('session_two_start'),
+                'session_two_end': data.get('session_two_end'),
+            }
 
             worker_ids = request.POST.getlist(f'member_worker_ids_{suffix}[]')
             s1_starts = request.POST.getlist(f'member_session_one_start_{suffix}[]')
@@ -180,11 +191,21 @@ class InvoicesTab(OwnerScopedCrudTab):
                 if worker.hourly_wage is None:
                     return None, [f'Hourly wage is required for {worker.name}']
 
-                raw_times = [
+                member_values = [
                     s1_starts[index].strip() if index < len(s1_starts) else '',
                     s1_ends[index].strip() if index < len(s1_ends) else '',
                     s2_starts[index].strip() if index < len(s2_starts) else '',
                     s2_ends[index].strip() if index < len(s2_ends) else '',
+                ]
+                fallback_values = [
+                    date_fallback_times['session_one_start'].strftime('%H:%M') if date_fallback_times['session_one_start'] else '',
+                    date_fallback_times['session_one_end'].strftime('%H:%M') if date_fallback_times['session_one_end'] else '',
+                    date_fallback_times['session_two_start'].strftime('%H:%M') if date_fallback_times['session_two_start'] else '',
+                    date_fallback_times['session_two_end'].strftime('%H:%M') if date_fallback_times['session_two_end'] else '',
+                ]
+                raw_times = [
+                    member_value or fallback_value
+                    for member_value, fallback_value in zip(member_values, fallback_values)
                 ]
                 try:
                     s1_start, s1_end, s2_start, s2_end = [
@@ -354,9 +375,15 @@ class InvoicesTab(OwnerScopedCrudTab):
 
     def summary(self, request, pk):
         instance = get_object_or_404(self.get_queryset(request), pk = pk)
-        work_items = instance.member_work_items.select_related('worker').all()
+        work_items = instance.member_work_items.select_related('worker').order_by(
+            'work_date',
+            'session_one_start',
+            'session_one_end',
+            'session_two_start',
+            'session_two_end',
+        )
 
-        member_rows = []
+        grouped_work = {}
         total_hours = Decimal('0.00')
         labor_total = Decimal('0.00')
 
@@ -364,10 +391,44 @@ class InvoicesTab(OwnerScopedCrudTab):
             subtotal = item.invoice_line_total
             total_hours += item.total_hours
             labor_total += subtotal
-            member_rows.append({
-                'item': item,
-                'subtotal': subtotal,
-                'hours': item.total_hours.quantize(Decimal('0.01')),
+            key = (
+                item.work_date,
+                item.session_one_start,
+                item.session_one_end,
+                item.session_two_start,
+                item.session_two_end,
+                item.hourly_rate,
+            )
+            if key not in grouped_work:
+                grouped_work[key] = {
+                    'work_date': item.work_date,
+                    'session_one_start': item.session_one_start,
+                    'session_one_end': item.session_one_end,
+                    'session_two_start': item.session_two_start,
+                    'session_two_end': item.session_two_end,
+                    'hourly_rate': item.hourly_rate,
+                    'worker_ids': set(),
+                    'hours': Decimal('0.00'),
+                    'subtotal': Decimal('0.00'),
+                }
+
+            grouped = grouped_work[key]
+            grouped['worker_ids'].add(item.worker_id)
+            grouped['hours'] += item.total_hours
+            grouped['subtotal'] += subtotal
+
+        work_data = []
+        for grouped in grouped_work.values():
+            work_data.append({
+                'work_date': grouped['work_date'],
+                'worker_count': len(grouped['worker_ids']),
+                'session_one_start': grouped['session_one_start'],
+                'session_one_end': grouped['session_one_end'],
+                'session_two_start': grouped['session_two_start'],
+                'session_two_end': grouped['session_two_end'],
+                'hours': grouped['hours'].quantize(Decimal('0.01')),
+                'hourly_rate': grouped['hourly_rate'].quantize(Decimal('0.01')),
+                'subtotal': grouped['subtotal'].quantize(Decimal('0.01')),
             })
         
         grand_total = (labor_total + instance.transport_charges + instance.adjustments).quantize(Decimal('0.01'))
@@ -377,7 +438,7 @@ class InvoicesTab(OwnerScopedCrudTab):
             'tracker/invoice_summary.html',
             {
                 'invoice': instance,
-                'member_rows': member_rows,
+                'work_data': work_data,
                 'total_hours': total_hours,
                 'labor_total': labor_total,
                 'grand_total': grand_total,

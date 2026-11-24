@@ -10,7 +10,7 @@
     <a class = "btn" href = "{% url 'tracker:invoice-list' %}">Back to Groups</a>
 </div>
 
-<div class = "card" style = "max-width: 980px">
+<div class = "card" style = "max-width: 1200px">
     <form method = "post" id = "invoice-form">
         {% csrf_token %}
         {% if form.non_field_errors %}
@@ -42,7 +42,7 @@
             <div class="header" style="margin-bottom: 8px;">
                 <div>
                     <h1 class="title" style="font-size: 1rem;">Work Dates</h1>
-                    <p class="muted">Each date has its own group and session timings.</p>
+                    <p class="muted"></p>
                 </div>
             </div>
             {{ date_formset.management_form }}
@@ -52,7 +52,7 @@
             <div id="invoice-date-rows" style="display: grid; gap: 8px;">
                 {% for date_form in date_formset %}
                 <div class="invoice-date-row" data-date-index="{{ forloop.counter0 }}" style="display: grid; gap: 8px; padding: 10px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface);">
-                    <div style="display: grid; grid-template-columns: repeat(6, minmax(120px, 1fr)); gap: 6px; align-items: end;">
+                    <div style="display: grid; grid-template-columns: repeat(7, minmax(120px, 1fr)); gap: 6px; align-items: end;">
                         {% for hidden in date_form.hidden_fields %}{{ hidden }}{% endfor %}
                         {% for field in date_form.visible_fields %}
                         <div class="field" style="margin-bottom: 0;">
@@ -63,7 +63,6 @@
                         {% endfor %}
                     </div>
                     <div class="date-member-work-items" style="display: grid; gap: 6px;"></div>
-                    <p class="date-member-empty muted" style="margin: 0;">Select a group and complete at least one session to populate workers.</p>
                 </div>
                 {% endfor %}
             </div>
@@ -79,13 +78,11 @@
 </div>
 
 {{ group_members_data|json_script:"group-members-data" }}
-{{ existing_member_rows|json_script:"existing-member-rows" }}
 {{ existing_member_rows_by_date|json_script:"existing-member-rows-by-date" }}
 <script>
 (function () {
     const membersData = JSON.parse(document.getElementById('group-members-data').textContent || '{}');
     const existingRowsByDate = JSON.parse(document.getElementById('existing-member-rows-by-date').textContent || '[]');
-    const existingMemberRows = JSON.parse(document.getElementById('existing-member-rows').textContent || '[]');
 
     function field(row, suffix) {
         return row.querySelector(`[name="invoice_dates-${row.dataset.dateIndex}-${suffix}"]`);
@@ -95,10 +92,11 @@
         return startInput && endInput && Boolean(startInput.value && endInput.value);
     }
 
-    function createMemberRow(row, member, index) {
+    function createMemberRow(row, member, index, preserveExisting) {
         const existingRows = existingRowsByDate[index] || [];
-        const existing = existingRows.find(item => String(item.worker_id) === String(member.id))
-            || existingMemberRows.find(item => String(item.worker_id) === String(member.id));
+        const existing = preserveExisting
+            ? existingRows.find(item => String(item.worker_id) === String(member.id))
+            : null;
         const s1 = field(row, 'session_one_start');
         const e1 = field(row, 'session_one_end');
         const s2 = field(row, 'session_two_start');
@@ -108,10 +106,10 @@
         memberRow.style.cssText = 'display:grid;grid-template-columns:minmax(180px,1fr) repeat(4,minmax(115px,1fr)) auto;gap:6px;align-items:center;padding:6px;border:1px solid var(--border);border-radius:7px;background:var(--surface)';
         memberRow.innerHTML = `
             <div><strong style="font-size:.9rem"></strong><input type="hidden" name="member_worker_ids_${index}[]"></div>
-            <div class="field" style="margin-bottom:0"><label style="font-size:.76rem;margin-bottom:2px">S1 Start</label><input type="time" name="member_session_one_start_${index}[]"></div>
-            <div class="field" style="margin-bottom:0"><label style="font-size:.76rem;margin-bottom:2px">S1 End</label><input type="time" name="member_session_one_end_${index}[]"></div>
-            <div class="field" style="margin-bottom:0"><label style="font-size:.76rem;margin-bottom:2px">S2 Start</label><input type="time" name="member_session_two_start_${index}[]"></div>
-            <div class="field" style="margin-bottom:0"><label style="font-size:.76rem;margin-bottom:2px">S2 End</label><input type="time" name="member_session_two_end_${index}[]"></div>
+            <div class="field" style="margin-bottom:0"><label style="font-size:.76rem;margin-bottom:2px">S1 Start</label><input type="time" autocomplete="off" name="member_session_one_start_${index}[]"></div>
+            <div class="field" style="margin-bottom:0"><label style="font-size:.76rem;margin-bottom:2px">S1 End</label><input type="time" autocomplete="off" name="member_session_one_end_${index}[]"></div>
+            <div class="field" style="margin-bottom:0"><label style="font-size:.76rem;margin-bottom:2px">S2 Start</label><input type="time" autocomplete="off" name="member_session_two_start_${index}[]"></div>
+            <div class="field" style="margin-bottom:0"><label style="font-size:.76rem;margin-bottom:2px">S2 End</label><input type="time" autocomplete="off" name="member_session_two_end_${index}[]"></div>
             <button type="button" class="btn btn-danger btn-compact">Remove</button>`;
         memberRow.querySelector('strong').textContent = member.label;
         memberRow.querySelector('input[type=hidden]').value = member.id;
@@ -149,7 +147,7 @@
             return;
         }
         (membersData[groupInput.value] || []).forEach(member => {
-            container.appendChild(createMemberRow(row, member, index));
+            container.appendChild(createMemberRow(row, member, index, preserveExisting));
         });
         updateEmptyState(row);
     }
@@ -159,7 +157,6 @@
         [groupInput, field(row, 'session_one_start'), field(row, 'session_one_end'), field(row, 'session_two_start'), field(row, 'session_two_end')]
             .filter(Boolean).forEach(input => {
                 input.addEventListener('change', () => repopulate(row, false));
-                input.addEventListener('input', () => repopulate(row, false));
             });
         repopulate(row, true);
     }
@@ -184,6 +181,15 @@
         document.getElementById('invoice-date-rows').appendChild(clone);
         document.querySelector('[name="invoice_dates-TOTAL_FORMS"]').value = String(index + 1);
         bindRow(clone);
+    });
+
+    document.getElementById('invoice-form').addEventListener('submit', function () {
+        document.querySelectorAll('.invoice-date-row').forEach(function (row) {
+            const container = row.querySelector('.date-member-work-items');
+            if (!container.children.length) {
+                repopulate(row, true);
+            }
+        });
     });
 })();
 
