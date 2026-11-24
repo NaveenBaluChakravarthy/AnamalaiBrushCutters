@@ -17,28 +17,57 @@
         <div style = "color: var(--danger); margin-bottom: 8px; font-size: 0.84rem;"> {{ form.non_field_errors|striptags }} </div>
         {% endif %}
 
-        <div class = "row" style = "grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 10px">
-            {% for field in form %}
-            <div class = "field" style = "margin-bottom: 0;">
-                <label for = "{{ field.id_for_label }}"> {{ field.label}} </label>
-                {{ field }}
-                {% if field.errors %}
-                <div style = "color: var(--danger); margin-top: 2px; font-size: 0.84rem;">{{ field.errors|striptags }}</div>
-                {% endif %}
+        <div class="card" style="margin-bottom: 10px; background: var(--bg-alt); border-color: var(--border);">
+            <h2 class="title" style="font-size: 1rem; margin-bottom: 8px;">Client Details</h2>
+            <div class="row" style="grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;">
+                {% for field in form %}
+                <div class="field" style="margin-bottom: 0;">
+                    <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                    {{ field }}
+                    {% if field.errors %}
+                    <div style="color: var(--danger); margin-top: 2px; font-size: 0.84rem;">{{ field.errors|striptags }}</div>
+                    {% endif %}
+                </div>
+                {% endfor %}
             </div>
-            {% endfor %}
         </div>
 
-        <div class = "card" style = "margin-top: 6px; background: var(--bg-alt); border-color: var(--border);">
-            <div class = "header" style = "margin-bottom: 8px">
+        <datalist id="invoice-client-options">
+            {% for client in client_options %}
+            <option value="{{ client.client_id }} - {{ client.name }}"></option>
+            {% endfor %}
+        </datalist>
+
+        <div class="card" style="margin: 0 0 10px; background: var(--bg-alt); border-color: var(--border);">
+            <div class="header" style="margin-bottom: 8px;">
                 <div>
-                    <h1 class = "title" style = "font-size: 1rem;">Member Work Items</h1>
-                    <p class = "muted">Workers are populated from selected group. You can alter each worker's session times before saving.</p>
+                    <h1 class="title" style="font-size: 1rem;">Work Dates</h1>
+                    <p class="muted">Each date has its own group and session timings.</p>
                 </div>
             </div>
-
-            <div id = "member-work-items" style = "display: grid; gap: 6px;"></div>
-            <p id = "member-work-items-empty" class = "muted">Select group and at least one complete session to populate member work items.</p>
+            {{ date_formset.management_form }}
+            {% if date_formset.non_form_errors %}
+            <div style="color: var(--danger); margin-bottom: 8px;">{{ date_formset.non_form_errors|striptags }}</div>
+            {% endif %}
+            <div id="invoice-date-rows" style="display: grid; gap: 8px;">
+                {% for date_form in date_formset %}
+                <div class="invoice-date-row" data-date-index="{{ forloop.counter0 }}" style="display: grid; gap: 8px; padding: 10px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface);">
+                    <div style="display: grid; grid-template-columns: repeat(6, minmax(120px, 1fr)); gap: 6px; align-items: end;">
+                        {% for hidden in date_form.hidden_fields %}{{ hidden }}{% endfor %}
+                        {% for field in date_form.visible_fields %}
+                        <div class="field" style="margin-bottom: 0;">
+                            <label for="{{ field.id_for_label }}" style="font-size: 0.76rem;">{{ field.label }}</label>
+                            {{ field }}
+                            {% if field.errors %}<div style="color: var(--danger); font-size: 0.84rem;">{{ field.errors|striptags }}</div>{% endif %}
+                        </div>
+                        {% endfor %}
+                    </div>
+                    <div class="date-member-work-items" style="display: grid; gap: 6px;"></div>
+                    <p class="date-member-empty muted" style="margin: 0;">Select a group and complete at least one session to populate workers.</p>
+                </div>
+                {% endfor %}
+            </div>
+            <button type="button" id="add-invoice-date" class="btn btn-compact" style="margin-top: 8px;">Add another date</button>
         </div>
 
 
@@ -52,145 +81,108 @@
 {{ group_members_data|json_script:"group-members-data" }}
 {{ existing_member_rows|json_script:"existing-member-rows" }}
 <script>
-    (function () {
-        const membersData = JSON.parse(document.getElementById('group-members-data').textContent || '{}');
-        const existingMemberRows = JSON.parse(document.getElementById('existing-member-rows').textContent || '[]');
-        const existingMembersById = new Map(existingMemberRows.map(function (item) {
-            return [String(item.worker_id), item];
-        }));
-        const container = document.getElementById('member-work-items');
-        const emptyState = document.getElementById('member-work-items-empty');
+(function () {
+    const membersData = JSON.parse(document.getElementById('group-members-data').textContent || '{}');
+    const existingMemberRows = JSON.parse(document.getElementById('existing-member-rows').textContent || '[]');
+    const existingByWorker = new Map(existingMemberRows.map(item => [String(item.worker_id), item]));
 
-        const groupInput = document.getElementById('id_group');
-        const s1StartInput = document.getElementById('id_session_one_start');
-        const s1EndInput = document.getElementById('id_session_one_end');
-        const s2StartInput = document.getElementById('id_session_two_start');
-        const s2EndInput = document.getElementById('id_session_two_end');
+    function field(row, suffix) {
+        return row.querySelector(`[name="invoice_dates-${row.dataset.dateIndex}-${suffix}"]`);
+    }
 
-        function hasCompleteSession(startInput, endInput) {
-            return Boolean(startInput.value && endInput.value);
-        }
+    function completeSession(startInput, endInput) {
+        return startInput && endInput && Boolean(startInput.value && endInput.value);
+    }
 
-        function canPopulateMembers() {
-            if (!groupInput.value) {
-                return false;
-            }
-            return hasCompleteSession(s1StartInput, s1EndInput) || hasCompleteSession(s2StartInput, s2EndInput);
-        }
+    function createMemberRow(row, member, index) {
+        const existing = existingByWorker.get(String(member.id));
+        const s1 = field(row, 'session_one_start');
+        const e1 = field(row, 'session_one_end');
+        const s2 = field(row, 'session_two_start');
+        const e2 = field(row, 'session_two_end');
+        const memberRow = document.createElement('div');
+        memberRow.dataset.memberRow = '1';
+        memberRow.style.cssText = 'display:grid;grid-template-columns:minmax(180px,1fr) repeat(4,minmax(115px,1fr)) auto;gap:6px;align-items:center;padding:6px;border:1px solid var(--border);border-radius:7px;background:var(--surface)';
+        memberRow.innerHTML = `
+            <div><strong style="font-size:.9rem"></strong><input type="hidden" name="member_worker_ids_${index}[]"></div>
+            <div class="field" style="margin-bottom:0"><label style="font-size:.76rem;margin-bottom:2px">S1 Start</label><input type="time" name="member_session_one_start_${index}[]"></div>
+            <div class="field" style="margin-bottom:0"><label style="font-size:.76rem;margin-bottom:2px">S1 End</label><input type="time" name="member_session_one_end_${index}[]"></div>
+            <div class="field" style="margin-bottom:0"><label style="font-size:.76rem;margin-bottom:2px">S2 Start</label><input type="time" name="member_session_two_start_${index}[]"></div>
+            <div class="field" style="margin-bottom:0"><label style="font-size:.76rem;margin-bottom:2px">S2 End</label><input type="time" name="member_session_two_end_${index}[]"></div>
+            <button type="button" class="btn btn-danger btn-compact">Remove</button>`;
+        memberRow.querySelector('strong').textContent = member.label;
+        memberRow.querySelector('input[type=hidden]').value = member.id;
+        const times = [
+            existing ? existing.session_one_start : (s1 ? s1.value : ''),
+            existing ? existing.session_one_end : (e1 ? e1.value : ''),
+            existing ? existing.session_two_start : (s2 ? s2.value : ''),
+            existing ? existing.session_two_end : (e2 ? e2.value : ''),
+        ];
+        memberRow.querySelectorAll('input[type=time]').forEach((input, i) => input.value = times[i]);
+        memberRow.querySelector('button').addEventListener('click', () => {
+            memberRow.remove();
+            updateEmptyState(row);
+        });
+        return memberRow;
+    }
 
-        function removeMemberRow(button) {
-            const row = button.closest('[data-member-row="1"]');
-            if (row) {
-                row.remove();
-                if (!container.children.length) {
-                    emptyState.style.display = 'block';
-                }
-            }
-        }
+    function updateEmptyState(row) {
+        const container = row.querySelector('.date-member-work-items');
+        const empty = row.querySelector('.date-member-empty');
+        empty.style.display = container.children.length ? 'none' : 'block';
+    }
 
-        function createMemberRow(member, preserveExistingTimes) {
-            const row = document.createElement('div');
-            row.setAttribute('data-member-row', '1');
-            row.style.display = 'grid';
-            row.style.gridTemplateColumns = 'minmax(180px, 1fr) repeat(4, minmax(115px, 1fr)) auto';
-            row.style.gap = '6px';
-            row.style.alignItems = 'center';
-            row.style.padding = '6px';
-            row.style.border = '1px solid var(--border)';
-            row.style.borderRadius = '7px';
-            row.style.background = 'var(--surface)';
-
-            const existing = preserveExistingTimes
-                ? existingMembersById.get(String(member.id))
-                : null;
-            const defaultS1Start = existing ? existing.session_one_start : (s1StartInput.value || '');
-            const defaultS1End = existing ? existing.session_one_end : (s1EndInput.value || '');
-            const defaultS2Start = existing ? existing.session_two_start : (s2StartInput.value || '');
-            const defaultS2End = existing ? existing.session_two_end : (s2EndInput.value || '');
-
-            row.innerHTML = `
-            <div>
-                <strong style = "font-size: 0.9rem;"></strong>
-                <input type = "hidden" name = "member_worker_ids[]">
-            </div>
-            <div class = "field" style = "margin-bottom: 0;">
-                <label style = "font-size: 0.76rem; margin-bottom: 2px;">S1 Start</label>
-                <input type = "time" name = "member_session_one_start[]">
-            </div>
-            <div class = "field" style = "margin-bottom: 0;">
-                <label style = "font-size: 0.76rem; margin-bottom: 2px;">S1 End</label>
-                <input type = "time" name = "member_session_one_end[]">
-            </div>
-            <div class = "field" style = "margin-bottom: 0;">
-                <label style = "font-size: 0.76rem; margin-bottom: 2px;">S2 Start</label>
-                <input type = "time" name = "member_session_two_start[]">
-            </div>
-            <div class = "field" style = "margin-bottom: 0;">
-                <label style = "font-size: 0.76rem; margin-bottom: 2px;">S2 End</label>
-                <input type = "time" name = "member_session_two_end[]">
-            </div>
-            <button type = "button" class = "btn btn-danger btn-compact">Remove</button>
-            `;
-
-            row.querySelector('strong').textContent = member.label;
-            row.querySelector('input[type="hidden"]').value = member.id;
-            [defaultS1Start, defaultS1End, defaultS2Start, defaultS2End].forEach(function (value, index) {
-                row.querySelectorAll('input[type="time"]')[index].value = value;
-            });
-
-            row.querySelector('button').addEventListener('click', function () {
-                removeMemberRow(this);
-            });
-
-            return row;
-        }
-
-    function repopulateMembers(preserveExistingTimes) {
-        if (!canPopulateMembers()) {
-            container.innerHTML = '' ;
-            emptyState.style.display = 'block';
+    function repopulate(row, preserveExisting) {
+        const index = Number(row.dataset.dateIndex);
+        const groupInput = field(row, 'group');
+        const s1 = field(row, 'session_one_start');
+        const e1 = field(row, 'session_one_end');
+        const s2 = field(row, 'session_two_start');
+        const e2 = field(row, 'session_two_end');
+        const container = row.querySelector('.date-member-work-items');
+        container.innerHTML = '';
+        if (!groupInput || !groupInput.value || !(completeSession(s1, e1) || completeSession(s2, e2))) {
+            updateEmptyState(row);
             return;
         }
-
-        const members = membersData[groupInput.value] || [];
-        container.innerHTML = '' ;
-
-        members.forEach(function (member) {
-           container.appendChild(createMemberRow(member, preserveExistingTimes))
+        (membersData[groupInput.value] || []).forEach(member => {
+            container.appendChild(createMemberRow(row, member, index));
         });
-
-        emptyState.style.display = members.length ? 'none' : 'block';
+        updateEmptyState(row);
     }
 
-    function syncSessionTime(input, memberFieldName) {
-        if (!container.children.length && canPopulateMembers()) {
-            repopulateMembers(false);
-        }
-
-        container.querySelectorAll(`input[name="${memberFieldName}"]`).forEach(function (memberInput) {
-            memberInput.value = input.value;
-        });
-    }
-
-    groupInput.addEventListener('change', function () {
-        repopulateMembers(false);
-    });
-
-    [
-        [s1StartInput, 'member_session_one_start[]'],
-        [s1EndInput, 'member_session_one_end[]'],
-        [s2StartInput, 'member_session_two_start[]'],
-        [s2EndInput, 'member_session_two_end[]']
-    ].forEach(function (sessionInput) {
-        ['input', 'change'].forEach(function (eventName) {
-            sessionInput[0].addEventListener(eventName, function () {
-                syncSessionTime(sessionInput[0], sessionInput[1]);
+    function bindRow(row) {
+        const groupInput = field(row, 'group');
+        [groupInput, field(row, 'session_one_start'), field(row, 'session_one_end'), field(row, 'session_two_start'), field(row, 'session_two_end')]
+            .filter(Boolean).forEach(input => {
+                input.addEventListener('change', () => repopulate(row, false));
+                input.addEventListener('input', () => repopulate(row, false));
             });
-        });
-    });
+        repopulate(row, true);
+    }
 
-    repopulateMembers(true);
-    })();
+    document.querySelectorAll('.invoice-date-row').forEach(bindRow);
+
+    document.getElementById('add-invoice-date').addEventListener('click', function () {
+        const rows = document.querySelectorAll('.invoice-date-row');
+        const source = rows[0];
+        if (!source) return;
+        const clone = source.cloneNode(true);
+        const index = rows.length;
+        clone.dataset.dateIndex = String(index);
+        clone.querySelector('.date-member-work-items').innerHTML = '';
+        clone.querySelectorAll('input, select, textarea').forEach(input => {
+            if (input.name) input.name = input.name.replace(/invoice_dates-\d+-/, `invoice_dates-${index}-`);
+            if (input.id) input.id = input.id.replace(/id_invoice_dates-\d+-/, `id_invoice_dates-${index}-`);
+            if (input.name && /invoice_dates-\d+-id$/.test(input.name)) input.value = '';
+            else if (input.type === 'checkbox') input.checked = false;
+            else if (input.type !== 'hidden') input.value = '';
+        });
+        document.getElementById('invoice-date-rows').appendChild(clone);
+        document.querySelector('[name="invoice_dates-TOTAL_FORMS"]').value = String(index + 1);
+        bindRow(clone);
+    });
+})();
 
 </script>
 {% endblock %}

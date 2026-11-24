@@ -244,8 +244,13 @@
                     <div class = "invoice-value">{{ invoice.group.name }}</div>
                 </div>
                 <div>
-                    <div class = "invoice-label">Work date</div>
-                    <div class = "invoice-value">{{ invoice.date|date:"F j, Y" }}</div>
+                    <div class="invoice-label">Work date</div>
+                    <div class="invoice-value">
+                        {{ invoice.date|date:"F j, Y" }}
+                        {% if invoice.end_date and invoice.end_date != invoice.date %}
+                        - {{ invoice.end_date|date:"F j, Y" }}
+                        {% endif %}
+                    </div>
                 </div>
                 <div>
                     <div class = "invoice-label">Client hourly rate</div>

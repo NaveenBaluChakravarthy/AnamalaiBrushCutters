@@ -31,7 +31,12 @@
                 {% for row in invoice_rows %}
                 {% with invoice=row.invoice %}
                 <tr>
-                    <td> {{ invoice.date }} </td>
+                    <td>
+                        {{ invoice.date }}
+                        {% if invoice.end_date and invoice.end_date != invoice.date %}
+                        - {{ invoice.end_date }}
+                        {% endif %}
+                    </td>
                     <td> {{ invoice.client.client_id }} - {{ invoice.client.name }} </td>
                     <td> {{ invoice.group.name }} </td>
                     <td> {{ invoice.client_hourly_rate }} </td>

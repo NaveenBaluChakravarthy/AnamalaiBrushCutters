@@ -4,8 +4,8 @@ from decimal import Decimal
 from django.db import transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
-from ..forms import ClientPaymentForm, InvoiceForm
-from ..models import ClientPayment, Group, Invoice, InvoiceMemberWorkItem, Worker
+from ..forms import ClientPaymentForm, InvoiceForm, InvoiceDateFormSet
+from ..models import ClientPayment, Group, Invoice, InvoiceDate, InvoiceMemberWorkItem, Worker
 from .base import OwnerScopedCrudTab, TabDefinition
 
 class InvoicesTab(OwnerScopedCrudTab):
@@ -76,31 +76,36 @@ class InvoicesTab(OwnerScopedCrudTab):
         return payload
 
 
-    def _form_context(self, request, form, page_title, instance=None):
+    def _form_context(self, request, form, date_formset, page_title, instance=None):
         group_members_data = self.get_member_payload(request)
         existing_member_rows = []
+        existing_rows_by_worker = {}
         if instance is not None:
             group_members = group_members_data.setdefault(str(instance.group_id), [])
             group_member_ids = {member['id'] for member in group_members}
             for item in instance.member_work_items.select_related('worker'):
-                existing_member_rows.append({
-                    'worker_id': item.worker_id,
-                    'session_one_start': item.session_one_start.strftime('%H:%M') if item.session_one_start else '',
-                    'session_one_end': item.session_one_end.strftime('%H:%M') if item.session_one_end else '',
-                    'session_two_start': item.session_two_start.strftime('%H:%M') if item.session_two_start else '',
-                    'session_two_end': item.session_two_end.strftime('%H:%M') if item.session_two_end else '',
-                })
+                if item.worker_id not in existing_rows_by_worker:
+                    existing_rows_by_worker[item.worker_id] = {
+                        'worker_id': item.worker_id,
+                        'session_one_start': item.session_one_start.strftime('%H:%M') if item.session_one_start else '',
+                        'session_one_end': item.session_one_end.strftime('%H:%M') if item.session_one_end else '',
+                        'session_two_start': item.session_two_start.strftime('%H:%M') if item.session_two_start else '',
+                        'session_two_end': item.session_two_end.strftime('%H:%M') if item.session_two_end else '',
+                    }
                 if item.worker_id not in group_member_ids:
                     group_members.append({
                         'id': item.worker_id,
                         'label': f'{item.worker.worker_id} - {item.worker.name}',
                     })
+            existing_member_rows = list(existing_rows_by_worker.values())
 
         return {
             'form': form,
             'page_title': page_title,
             'group_members_data': group_members_data,
             'existing_member_rows': existing_member_rows,
+            'client_options': form.client_options,
+            'date_formset': date_formset,
         }
 
 
@@ -117,207 +122,246 @@ class InvoicesTab(OwnerScopedCrudTab):
             return None
         return datetime.strptime(time_str, '%H:%M').time()
 
-    def _extract_member_rows(self, request, invoice):
-        worker_ids = request.POST.getlist('member_worker_ids[]')
-        member_session_one_start = request.POST.getlist('member_session_one_start[]')
-        member_session_one_end = request.POST.getlist('member_session_one_end[]')
-        member_session_two_start = request.POST.getlist('member_session_two_start[]')
-        member_session_two_end = request.POST.getlist('member_session_two_end[]')
-        
-        if not worker_ids:
-            return None, ['At least one worker item is required.']
+    def _extract_member_rows(self, request, invoice, date_formset):
+        rows_by_date = {}
 
-        try:
-            member_ids = [int(worker_id) for worker_id in worker_ids]
-        except ValueError:
-            return None, ['Invalid worker id.']
+        active_forms = [
+            form for form in date_formset.forms
+            if hasattr(form, 'cleaned_data')
+            and form.cleaned_data
+            and not form.cleaned_data.get('DELETE')
+        ]
+        if not active_forms:
+            return None, ['At least one work date is required.']
 
-        if len(member_ids) != len(set(member_ids)):
-            return None, ['Duplicate worker ids are not allowed.']
+        for date_index, date_form in enumerate(active_forms):
+            data = date_form.cleaned_data
+            group = data['group']
+            suffix = str(date_index)
 
-        allowed_workers = Worker.objects.filter(owner = request.user, pk__in = member_ids)
-        if invoice.pk:
-            allowed_workers = allowed_workers.filter(
-                Q(group = invoice.group) | Q(invoice_work_items__invoice = invoice)
-            )
-        else:
-            allowed_workers = allowed_workers.filter(group = invoice.group)
-        allowed_workers = allowed_workers.distinct()
-        allowed_by_id = {worker.pk: worker for worker in allowed_workers}
+            worker_ids = request.POST.getlist(f'member_worker_ids_{suffix}[]')
+            s1_starts = request.POST.getlist(f'member_session_one_start_{suffix}[]')
+            s1_ends = request.POST.getlist(f'member_session_one_end_{suffix}[]')
+            s2_starts = request.POST.getlist(f'member_session_two_start_{suffix}[]')
+            s2_ends = request.POST.getlist(f'member_session_two_end_{suffix}[]')
 
-        default_session_one_start = invoice.session_one_start.strftime('%H:%M') if invoice.session_one_start else ''
-        default_session_one_end = invoice.session_one_end.strftime('%H:%M') if invoice.session_one_end else ''
-        default_session_two_start = invoice.session_two_start.strftime('%H:%M') if invoice.session_two_start else ''
-        default_session_two_end = invoice.session_two_end.strftime('%H:%M') if invoice.session_two_end else ''
+            if date_index == 0 and not worker_ids:
+                worker_ids = request.POST.getlist('member_worker_ids[]')
+                s1_starts = request.POST.getlist('member_session_one_start[]')
+                s1_ends = request.POST.getlist('member_session_one_end[]')
+                s2_starts = request.POST.getlist('member_session_two_start[]')
+                s2_ends = request.POST.getlist('member_session_two_end[]')
 
-        rows = []
-        for index, worker_id in enumerate(member_ids):
-            worker = allowed_by_id.get(worker_id)
-            if worker is None:
-                return None, ['One or more member entries are not in the selected group.']
-            if worker.hourly_wage is None:
-                return None, [f'Hourly wage is required for {worker.name}']
-
-            session_one_start_raw = (
-                member_session_one_start[index].strip()
-                if index < len(member_session_one_start)
-                else default_session_one_start
-            )
-            
-            session_one_end_raw = (
-                member_session_one_end[index].strip()
-                if index < len(member_session_one_end)
-                else default_session_one_end
-            )
-
-            session_two_start_raw = (
-                member_session_two_start[index].strip()
-                if index < len(member_session_two_start)
-                else default_session_two_start
-            )
-            
-            session_two_end_raw = (
-                member_session_two_end[index].strip()
-                if index < len(member_session_two_end)
-                else default_session_two_end
-            )
+            if not worker_ids:
+                return None, [f'At least one worker item is required for {data["date"]}.']
 
             try:
-                session_one_start = self._parse_time_or_none(session_one_start_raw)
-                session_one_end = self._parse_time_or_none(session_one_end_raw)
-                session_two_start = self._parse_time_or_none(session_two_start_raw)
-                session_two_end = self._parse_time_or_none(session_two_end_raw)
+                member_ids = [int(worker_id) for worker_id in worker_ids]
             except ValueError:
-                return None, [f'Invalid time format for {worker.name}. Use HH:MM']
-            
-            if bool(session_one_start) != bool(session_one_end):
-                return None, [f'Session 1 start and end time are required for {worker.name}']
-            if bool(session_two_start) != bool(session_two_end):
-                return None, [f'Session 2 start and end time are required for {worker.name}']
-            
-            has_session_one = bool(session_one_start) and bool(session_one_end)
-            has_session_two = bool(session_two_start) and bool(session_two_end)
-            if not has_session_one and not has_session_two:
-                return None, [f'At least one session is required for {worker.name}']
+                return None, ['Invalid worker id.']
+            if len(member_ids) != len(set(member_ids)):
+                return None, ['Duplicate worker ids are not allowed.']
 
-            if has_session_one and session_one_end <= session_one_start:
-                return None, [f'Invalid session 1 time for {worker.name}']
-            if has_session_two and session_two_end <= session_two_start:
-                return None, [f'Invalid session 2 time for {worker.name}']
-            if (
-                has_session_one
-                and has_session_two
-                and session_one_start < session_two_end
-                and session_two_start < session_one_end
-            ):
-                return None, [f'Sessions overlap for {worker.name}']
+            allowed_by_id = {
+                worker.pk: worker
+                for worker in Worker.objects.filter(owner=request.user, group=group, pk__in=member_ids)
+            }
+            date_rows = []
+            for index, worker_id in enumerate(member_ids):
+                worker = allowed_by_id.get(worker_id)
+                if worker is None:
+                    return None, [f'One or more member entries are not in the selected group for {data["date"]}.']
+                if worker.hourly_wage is None:
+                    return None, [f'Hourly wage is required for {worker.name}']
 
-            total_hours = (
-                self._hours_between(session_one_start, session_one_end)
-                + self._hours_between(session_two_start, session_two_end)
-            )
+                raw_times = [
+                    s1_starts[index].strip() if index < len(s1_starts) else '',
+                    s1_ends[index].strip() if index < len(s1_ends) else '',
+                    s2_starts[index].strip() if index < len(s2_starts) else '',
+                    s2_ends[index].strip() if index < len(s2_ends) else '',
+                ]
+                try:
+                    s1_start, s1_end, s2_start, s2_end = [
+                        self._parse_time_or_none(value) for value in raw_times
+                    ]
+                except ValueError:
+                    return None, [f'Invalid time format for {worker.name}. Use HH:MM']
 
+                if bool(s1_start) != bool(s1_end):
+                    return None, [f'Session 1 start and end times are required for {worker.name}']
+                if bool(s2_start) != bool(s2_end):
+                    return None, [f'Session 2 start and end times are required for {worker.name}']
+                if not (s1_start and s1_end) and not (s2_start and s2_end):
+                    return None, [f'At least one session is required for {worker.name}']
+                if s1_start and s1_end and s1_end <= s1_start:
+                    return None, [f'Invalid session 1 time for {worker.name}']
+                if s2_start and s2_end and s2_end <= s2_start:
+                    return None, [f'Invalid session 2 time for {worker.name}']
+                if s1_start and s1_end and s2_start and s2_end:
+                    if s1_start < s2_end and s2_start < s1_end:
+                        return None, [f'Sessions overlap for {worker.name}']
+
+                total_hours = self._hours_between(s1_start, s1_end) + self._hours_between(s2_start, s2_end)
+                date_rows.append({
+                    'worker': worker,
+                    'session_one_start': s1_start,
+                    'session_one_end': s1_end,
+                    'session_two_start': s2_start,
+                    'session_two_end': s2_end,
+                    'total_hours': total_hours,
+                })
+            rows_by_date[date_index] = date_rows
+
+        return rows_by_date, []
                 
-            rows.append({
-                'worker': worker,
-                'session_one_start': session_one_start,
-                'session_one_end': session_one_end,
-                'session_two_start': session_two_start,
-                'session_two_end': session_two_end,
-                'total_hours': total_hours,
-            })
-        return rows, []
-                
 
-    def _persist_member_rows(self, instance, rows):
+    def _persist_member_rows(self, instance, rows_by_date):
         InvoiceMemberWorkItem.objects.filter(invoice = instance).delete()
 
         new_items = []
-        for row in rows:
-            worker = row['worker']
-            new_items.append(
-                InvoiceMemberWorkItem(
-                    invoice = instance,
-                    worker = worker,
-                    work_date = instance.date,
-                    group_name = instance.group.name,
-                    hourly_rate = instance.client_hourly_rate,
-                    worker_hourly_wage = worker.hourly_wage,
-                    session_one_start = row['session_one_start'],
-                    session_one_end = row['session_one_end'],
-                    session_two_start = row['session_two_start'],
-                    session_two_end = row['session_two_end'],
-                    total_hours = row['total_hours'],
+        invoice_dates = list(instance.invoice_dates.all())
+        for date_index, invoice_date in enumerate(invoice_dates):
+            for row in rows_by_date.get(date_index, []):
+                worker = row['worker']
+                new_items.append(
+                    InvoiceMemberWorkItem(
+                        invoice = instance,
+                        worker = worker,
+                        work_date = invoice_date.date,
+                        group_name = invoice_date.group.name,
+                        hourly_rate = instance.client_hourly_rate,
+                        worker_hourly_wage = worker.hourly_wage,
+                        session_one_start = row['session_one_start'],
+                        session_one_end = row['session_one_end'],
+                        session_two_start = row['session_two_start'],
+                        session_two_end = row['session_two_end'],
+                        total_hours = row['total_hours'],
+                    )
                 )
-            )
 
-            worker.group = instance.group
-            worker.last_work_date = instance.date
-            worker.last_session_one_start = row['session_one_start']
-            worker.last_session_one_end = row['session_one_end']
-            worker.last_session_two_start = row['session_two_start']
-            worker.last_session_two_end = row['session_two_end']
-            worker.save(
-                update_fields = [
-                    'group',
-                    'last_work_date',
-                    'last_session_one_start',
-                    'last_session_one_end',
-                    'last_session_two_start',
-                    'last_session_two_end',
-                ]
-            )
+                worker.group = invoice_date.group
+                worker.last_work_date = invoice_date.date
+                worker.last_session_one_start = row['session_one_start']
+                worker.last_session_one_end = row['session_one_end']
+                worker.last_session_two_start = row['session_two_start']
+                worker.last_session_two_end = row['session_two_end']
+                worker.save(
+                    update_fields = [
+                        'group',
+                        'last_work_date',
+                        'last_session_one_start',
+                        'last_session_one_end',
+                        'last_session_two_start',
+                        'last_session_two_end',
+                    ]
+                )
         InvoiceMemberWorkItem.objects.bulk_create(new_items)
 
 
     def list(self, request):
         return render(request, self.list_template, self.get_list_context(request))
 
-                
+
+    def _get_date_formset(self, request, instance=None):
+        if request.method != 'POST':
+            date_formset = InvoiceDateFormSet(instance = instance)
+            for date_form in date_formset.forms:
+                date_form.fields['group'].queryset = Group.objects.filter(owner = request.user).order_by('name')
+            return date_formset
+
+        data = request.POST
+        if 'invoice_dates-TOTAL_FORMS' not in request.POST and 'date' in request.POST:
+            data = request.POST.copy()
+            data['invoice_dates-TOTAL_FORMS'] = '1'
+            existing_dates = list(instance.invoice_dates.all()) if instance and instance.pk else []
+            data['invoice_dates-INITIAL_FORMS'] = str(len(existing_dates))
+            data['invoice_dates-MIN_NUM_FORMS'] = '0'
+            data['invoice_dates-MAX_NUM_FORMS'] = '1000'
+            data['invoice_dates-0-date'] = request.POST.get('date', '')
+            data['invoice_dates-0-group'] = request.POST.get('group', '')
+            data['invoice_dates-0-session_one_start'] = request.POST.get('session_one_start', '')
+            data['invoice_dates-0-session_one_end'] = request.POST.get('session_one_end', '')
+            data['invoice_dates-0-session_two_start'] = request.POST.get('session_two_start', '')
+            data['invoice_dates-0-session_two_end'] = request.POST.get('session_two_end', '')
+            if existing_dates:
+                data['invoice_dates-0-id'] = str(existing_dates[0].pk)
+        date_formset = InvoiceDateFormSet(data = data, instance = instance)
+        for date_form in date_formset.forms:
+            date_form.fields['group'].queryset = Group.objects.filter(owner = request.user).order_by('name')
+        return date_formset
+
+
+    def _apply_date_formset_to_invoice(self, instance, date_formset):
+        date_rows = [
+            form.cleaned_data for form in date_formset.forms
+            if hasattr(form, 'cleaned_data')
+            and form.cleaned_data
+            and not form.cleaned_data.get('DELETE')
+        ]
+        if not date_rows:
+            return
+
+        first = date_rows[0]
+        instance.date = first['date']
+        instance.group = first['group']
+        instance.session_one_start = first.get('session_one_start')
+        instance.session_one_end = first.get('session_one_end')
+        instance.session_two_start = first.get('session_two_start')
+        instance.session_two_end = first.get('session_two_end')
+
+
     def create(self, request):
         form = self.form_class(**self.get_form_kwargs(request))
-        if request.method == 'POST' and form.is_valid():
+        date_formset = self._get_date_formset(request)
+        if request.method == 'POST' and form.is_valid() and date_formset.is_valid():
             instance = form.save(commit=False)
-            rows, errors = self._extract_member_rows(request, instance)
+            self._apply_date_formset_to_invoice(instance, date_formset)
+            rows, errors = self._extract_member_rows(request, instance, date_formset)
             if errors:
                 for error in errors:
                     form.add_error(None, error)
                 return render(request, 
                               self.form_template, 
-                              self._form_context(request, form, self.create_title))
+                              self._form_context(request, form, date_formset, self.create_title))
                 
             with transaction.atomic():
                 self.save_instance(request, instance, form)
+                date_formset.instance = instance
+                date_formset.save()
                 self._persist_member_rows(instance, rows)
             return redirect(self.definition.route_name)
 
         return render(request, 
                     self.form_template, 
-                    self._form_context(request, form, self.create_title))
+                    self._form_context(request, form, date_formset, self.create_title))
         
                 
     def update(self, request, pk):
         instance = get_object_or_404(self.get_queryset(request), pk = pk)
         form = self.form_class(**self.get_form_kwargs(request, instance = instance))
-        if request.method == 'POST' and form.is_valid():
+        date_formset = self._get_date_formset(request, instance)
+        if request.method == 'POST' and form.is_valid() and date_formset.is_valid():
             updated_instance = form.save(commit=False)
-            rows, errors = self._extract_member_rows(request, updated_instance)
+            self._apply_date_formset_to_invoice(updated_instance, date_formset)
+            rows, errors = self._extract_member_rows(request, updated_instance, date_formset)
             if errors:
                 for error in errors:
                     form.add_error(None, error)
                 return render(request, 
                               self.form_template, 
-                              self._form_context(request, form, self.update_title, updated_instance))
+                              self._form_context(request, form, date_formset, self.update_title, updated_instance))
             with transaction.atomic():
                 self.save_instance(request, updated_instance, form)
+                date_formset.instance = updated_instance
+                date_formset.save()
                 self._persist_member_rows(updated_instance, rows)
             return redirect(self.definition.route_name)
 
         return render(request, 
                     self.form_template, 
-                    self._form_context(request, form, self.update_title, instance))
-        
-        
+                    self._form_context(request, form, date_formset, self.update_title, instance))
+
+
     def summary(self, request, pk):
         instance = get_object_or_404(self.get_queryset(request), pk = pk)
         work_items = instance.member_work_items.select_related('worker').all()
