@@ -2,7 +2,6 @@ from datetime import datetime
 from decimal import Decimal
 
 from django.db import transaction
-from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from ..forms import ClientPaymentForm, InvoiceForm, InvoiceDateFormSet
 from ..models import ClientPayment, Group, Invoice, InvoiceDate, InvoiceMemberWorkItem, Worker
@@ -80,9 +79,20 @@ class InvoicesTab(OwnerScopedCrudTab):
         group_members_data = self.get_member_payload(request)
         existing_member_rows = []
         existing_rows_by_worker = {}
+        existing_member_rows_by_date = []
         if instance is not None:
-            group_members = group_members_data.setdefault(str(instance.group_id), [])
-            group_member_ids = {member['id'] for member in group_members}
+            for invoice_date in instance.invoice_dates.select_related('group').prefetch_related('invoice__member_work_items__worker'):
+                date_rows = []
+                for item in invoice_date.invoice.member_work_items.select_related('worker').filter(work_date=invoice_date.date):
+                    date_rows.append({
+                        'worker_id': item.worker_id,
+                        'session_one_start': item.session_one_start.strftime('%H:%M') if item.session_one_start else '',
+                        'session_one_end': item.session_one_end.strftime('%H:%M') if item.session_one_end else '',
+                        'session_two_start': item.session_two_start.strftime('%H:%M') if item.session_two_start else '',
+                        'session_two_end': item.session_two_end.strftime('%H:%M') if item.session_two_end else '',
+                    })
+                existing_member_rows_by_date.append(date_rows)
+
             for item in instance.member_work_items.select_related('worker'):
                 if item.worker_id not in existing_rows_by_worker:
                     existing_rows_by_worker[item.worker_id] = {
@@ -92,11 +102,6 @@ class InvoicesTab(OwnerScopedCrudTab):
                         'session_two_start': item.session_two_start.strftime('%H:%M') if item.session_two_start else '',
                         'session_two_end': item.session_two_end.strftime('%H:%M') if item.session_two_end else '',
                     }
-                if item.worker_id not in group_member_ids:
-                    group_members.append({
-                        'id': item.worker_id,
-                        'label': f'{item.worker.worker_id} - {item.worker.name}',
-                    })
             existing_member_rows = list(existing_rows_by_worker.values())
 
         return {
@@ -104,6 +109,7 @@ class InvoicesTab(OwnerScopedCrudTab):
             'page_title': page_title,
             'group_members_data': group_members_data,
             'existing_member_rows': existing_member_rows,
+            'existing_member_rows_by_date': existing_member_rows_by_date,
             'client_options': form.client_options,
             'date_formset': date_formset,
         }
@@ -269,23 +275,7 @@ class InvoicesTab(OwnerScopedCrudTab):
                 date_form.fields['group'].queryset = Group.objects.filter(owner = request.user).order_by('name')
             return date_formset
 
-        data = request.POST
-        if 'invoice_dates-TOTAL_FORMS' not in request.POST and 'date' in request.POST:
-            data = request.POST.copy()
-            data['invoice_dates-TOTAL_FORMS'] = '1'
-            existing_dates = list(instance.invoice_dates.all()) if instance and instance.pk else []
-            data['invoice_dates-INITIAL_FORMS'] = str(len(existing_dates))
-            data['invoice_dates-MIN_NUM_FORMS'] = '0'
-            data['invoice_dates-MAX_NUM_FORMS'] = '1000'
-            data['invoice_dates-0-date'] = request.POST.get('date', '')
-            data['invoice_dates-0-group'] = request.POST.get('group', '')
-            data['invoice_dates-0-session_one_start'] = request.POST.get('session_one_start', '')
-            data['invoice_dates-0-session_one_end'] = request.POST.get('session_one_end', '')
-            data['invoice_dates-0-session_two_start'] = request.POST.get('session_two_start', '')
-            data['invoice_dates-0-session_two_end'] = request.POST.get('session_two_end', '')
-            if existing_dates:
-                data['invoice_dates-0-id'] = str(existing_dates[0].pk)
-        date_formset = InvoiceDateFormSet(data = data, instance = instance)
+        date_formset = InvoiceDateFormSet(data = request.POST, instance = instance)
         for date_form in date_formset.forms:
             date_form.fields['group'].queryset = Group.objects.filter(owner = request.user).order_by('name')
         return date_formset

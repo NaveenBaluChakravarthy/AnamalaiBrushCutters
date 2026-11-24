@@ -80,11 +80,12 @@
 
 {{ group_members_data|json_script:"group-members-data" }}
 {{ existing_member_rows|json_script:"existing-member-rows" }}
+{{ existing_member_rows_by_date|json_script:"existing-member-rows-by-date" }}
 <script>
 (function () {
     const membersData = JSON.parse(document.getElementById('group-members-data').textContent || '{}');
+    const existingRowsByDate = JSON.parse(document.getElementById('existing-member-rows-by-date').textContent || '[]');
     const existingMemberRows = JSON.parse(document.getElementById('existing-member-rows').textContent || '[]');
-    const existingByWorker = new Map(existingMemberRows.map(item => [String(item.worker_id), item]));
 
     function field(row, suffix) {
         return row.querySelector(`[name="invoice_dates-${row.dataset.dateIndex}-${suffix}"]`);
@@ -95,7 +96,9 @@
     }
 
     function createMemberRow(row, member, index) {
-        const existing = existingByWorker.get(String(member.id));
+        const existingRows = existingRowsByDate[index] || [];
+        const existing = existingRows.find(item => String(item.worker_id) === String(member.id))
+            || existingMemberRows.find(item => String(item.worker_id) === String(member.id));
         const s1 = field(row, 'session_one_start');
         const e1 = field(row, 'session_one_end');
         const s2 = field(row, 'session_two_start');

@@ -157,7 +157,7 @@
                 <tr>
                     <td>#{{ row.invoice.pk }}</td>
                     <td>{{ row.invoice.date }}</td>
-                    <td>{{ row.invoice.group.name }}</td>
+                    <td>{{ row.invoice.primary_group.name|default:"-" }}</td>
                     <td>{{ row.invoice_total_hours }}</td>
                     <td>{{ row.invoice.client_hourly_rate }}</td>
                     <td>{{ row.invoice.transport_charges }}</td>
@@ -221,7 +221,7 @@
                     <td>{{ item.worker.name }}</td>
                     <td>{{ item.work_date }}</td>
                     <td>{{ item.invoice.client.client_id }} - {{ item.invoice.client.name }}</td>
-                    <td>{{ item.invoice.group.name }}</td>
+                    <td>{{ item.invoice.primary_group.name|default:"-" }}</td>
                     <td>{{ item.total_hours|floatformat:2 }}</td>
                     <td>{{ item.worker_hourly_wage|default:'-' }}</td>
                     <td>{{ item.worker_earnings }}</td>

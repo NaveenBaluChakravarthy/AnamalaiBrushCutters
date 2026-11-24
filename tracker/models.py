@@ -244,7 +244,21 @@ class Invoice(models.Model):
         ordering = ['-date', '-created_at']
 
     def __str__(self):
-        return f'Invoice #{self.pk} - {self.client_name} ({self.date})'
+        return f'Invoice #{self.pk} - {self.client.name} ({self.date})'
+
+    @property
+    def primary_group(self):
+        invoice_date = self.invoice_dates.select_related('group').first()
+        return invoice_date.group if invoice_date else self.group
+
+    @property
+    def work_date_range(self):
+        dates = list(self.invoice_dates.values_list('date', flat=True).order_by('date'))
+        if not dates:
+            return str(self.date)
+        if len(dates) == 1:
+            return str(dates[0])
+        return f'{dates[0]} - {dates[-1]}'
 
 
 class InvoiceDate(models.Model):

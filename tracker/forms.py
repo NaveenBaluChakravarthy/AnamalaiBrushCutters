@@ -198,11 +198,9 @@ class InvoiceForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
 
         clients = Client.objects.none()
-        groups = Group.objects.none()
 
         if user and user.is_authenticated:
             clients = Client.objects.filter(owner = user).order_by('name', 'client_id')      
-            groups = Group.objects.filter(owner = user).order_by('name')      
 
         self.fields['client'].queryset = clients
         self.client_options = list(clients)
@@ -237,12 +235,6 @@ class InvoiceForm(forms.ModelForm):
         if client is None:
             raise forms.ValidationError('Enter a client name or client ID from the dropdown.')
         return client
-
-    
-    def clean(self):
-        cleaned_data = super().clean()
-        return cleaned_data
-
 
     class Meta:
         model = Invoice

@@ -241,15 +241,12 @@
             <div class = "invoice-meta-grid">
                 <div>
                     <div class = "invoice-label">Group</div>
-                    <div class = "invoice-value">{{ invoice.group.name }}</div>
+                    <div class = "invoice-value">{{ invoice.primary_group.name|default:"-" }}</div>
                 </div>
                 <div>
                     <div class="invoice-label">Work date</div>
                     <div class="invoice-value">
-                        {{ invoice.date|date:"F j, Y" }}
-                        {% if invoice.end_date and invoice.end_date != invoice.date %}
-                        - {{ invoice.end_date|date:"F j, Y" }}
-                        {% endif %}
+                        {{ invoice.work_date_range }}
                     </div>
                 </div>
                 <div>
