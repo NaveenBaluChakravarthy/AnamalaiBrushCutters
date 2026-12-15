@@ -227,9 +227,9 @@ class InvoicesTab(OwnerScopedCrudTab):
                     return None, [f'Session 2 start and end times are required for {worker.name}']
                 if not (s1_start and s1_end) and not (s2_start and s2_end):
                     return None, [f'At least one session is required for {worker.name}']
-                if s1_start and s1_end and s1_end <= s1_start:
+                if s1_start and s1_end and s1_end < s1_start:
                     return None, [f'Invalid session 1 time for {worker.name}']
-                if s2_start and s2_end and s2_end <= s2_start:
+                if s2_start and s2_end and s2_end < s2_start:
                     return None, [f'Invalid session 2 time for {worker.name}']
                 if s1_start and s1_end and s2_start and s2_end:
                     if s1_start < s2_end and s2_start < s1_end:
@@ -457,13 +457,20 @@ class InvoicesTab(OwnerScopedCrudTab):
 
         work_data = []
         for grouped in grouped_work.values():
+
+            if grouped['session_two_start'] < grouped['session_two_end']:
+                ts2_start = grouped['session_two_start']
+                ts2_end = grouped['session_two_end']
+            else:
+                ts2_start = None
+                ts2_end = None
             work_data.append({
                 'work_date': grouped['work_date'],
                 'worker_count': len(grouped['worker_ids']),
                 'session_one_start': grouped['session_one_start'],
                 'session_one_end': grouped['session_one_end'],
-                'session_two_start': grouped['session_two_start'],
-                'session_two_end': grouped['session_two_end'],
+                'session_two_start': ts2_start,
+                'session_two_end': ts2_end,
                 'hours': grouped['hours'].quantize(Decimal('0.01')),
                 'hourly_rate': grouped['hourly_rate'].quantize(Decimal('0.01')),
                 'subtotal': grouped['subtotal'].quantize(Decimal('0.01')),

@@ -306,9 +306,9 @@ class InvoiceDateInlineFormSet(forms.BaseInlineFormSet):
                 raise forms.ValidationError('Session 2 start and end times must both be set.')
             if not (s1_start and s1_end) and not (s2_start and s2_end):
                 raise forms.ValidationError('Provide at least one session for every invoice date.')
-            if s1_start and s1_end and s1_end <= s1_start:
+            if s1_start and s1_end and s1_end < s1_start:
                 raise forms.ValidationError('Session 1 end time must be after start time.')
-            if s2_start and s2_end and s2_end <= s2_start:
+            if s2_start and s2_end and s2_end < s2_start:
                 raise forms.ValidationError('Session 2 end time must be after start time.')
             if s1_start and s1_end and s2_start and s2_end:
                 if s1_start < s2_end and s2_start < s1_end:
