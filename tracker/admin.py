@@ -74,7 +74,7 @@ def purge_all_data_except_users_view(request):
             Machine.objects.all().delete()
             Group.objects.all().delete()
 
-        messages.success('All tracker data deleted successfully.')
+        messages.success(request, 'All tracker data deleted successfully.')
         return redirect('admin:index')
 
     return render(request, 'admin/purge_data.html')  

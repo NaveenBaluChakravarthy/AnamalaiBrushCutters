@@ -565,6 +565,75 @@ class NavigationTabsTests(TestCase):
         self.assertEqual(items[0].session_one_start.strftime('%H:%M'), '09:00')
         self.assertEqual(items[1].session_one_start.strftime('%H:%M'), '10:00')
 
+    def test_create_invoice_supports_multiple_formset_items_for_same_date(self):
+        user = get_user_model().objects.create_user(username='invoice-same-date-test')
+        client = Client.objects.create(
+            owner=user,
+            name='Same Date Client',
+            phone_number='555-0130',
+            farm_location='Test farm',
+            farm_size='1.00',
+        )
+        group = Group.objects.create(owner=user, name='Same Date Group')
+        worker = Worker.objects.create(
+            owner=user,
+            group=group,
+            name='Same Date Worker',
+            hourly_wage='20.00',
+            bank_account_number='123',
+            bank_name='Test Bank',
+            bank_branch_code='001',
+            phone_number='555-0131',
+            machine_number=create_machine(user, 'M-SAME-DATE'),
+        )
+        self.client.force_login(user)
+
+        response = self.client.post(
+            reverse('tracker:invoice-create'),
+            {
+                'client': client.pk,
+                'client_hourly_rate': '100.00',
+                'transport_charges': '0.00',
+                'adjustments': '0.00',
+                'invoice_dates-TOTAL_FORMS': '2',
+                'invoice_dates-INITIAL_FORMS': '0',
+                'invoice_dates-MIN_NUM_FORMS': '0',
+                'invoice_dates-MAX_NUM_FORMS': '1000',
+                'invoice_dates-0-date': '2026-11-24',
+                'invoice_dates-0-group': str(group.pk),
+                'invoice_dates-0-session_one_start': '09:00',
+                'invoice_dates-0-session_one_end': '12:00',
+                'invoice_dates-0-session_two_start': '',
+                'invoice_dates-0-session_two_end': '',
+                'invoice_dates-1-date': '2026-11-24',
+                'invoice_dates-1-group': str(group.pk),
+                'invoice_dates-1-session_one_start': '10:00',
+                'invoice_dates-1-session_one_end': '13:00',
+                'invoice_dates-1-session_two_start': '',
+                'invoice_dates-1-session_two_end': '',
+                'member_worker_ids_0[]': [str(worker.pk)],
+                'member_session_one_start_0[]': ['09:00'],
+                'member_session_one_end_0[]': ['12:00'],
+                'member_session_two_start_0[]': [''],
+                'member_session_two_end_0[]': [''],
+                'member_worker_ids_1[]': [str(worker.pk)],
+                'member_session_one_start_1[]': ['10:00'],
+                'member_session_one_end_1[]': ['13:00'],
+                'member_session_two_start_1[]': [''],
+                'member_session_two_end_1[]': [''],
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        invoice = Invoice.objects.get(client=client)
+        self.assertEqual(invoice.invoice_dates.count(), 2)
+        items = list(invoice.member_work_items.order_by('session_one_start'))
+        self.assertEqual(len(items), 2)
+        self.assertEqual(
+            [item.session_one_start.strftime('%H:%M') for item in items],
+            ['09:00', '10:00'],
+        )
+
     def test_update_invoice_removes_marked_date_and_its_work_items(self):
         user = get_user_model().objects.create_user(username='invoice-delete-date-test')
         client = Client.objects.create(

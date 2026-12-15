@@ -141,7 +141,7 @@ class InvoicesTab(OwnerScopedCrudTab):
         raise ValueError('Invalid time')
 
     def _extract_member_rows(self, request, invoice, date_formset):
-        rows_by_date = {}
+        rows_by_form_index = {}
 
         active_forms = [
             (form_index, form) for form_index, form in enumerate(date_formset.forms)
@@ -244,19 +244,25 @@ class InvoicesTab(OwnerScopedCrudTab):
                     'session_two_end': s2_end,
                     'total_hours': total_hours,
                 })
-            rows_by_date[(data['date'], group.pk)] = date_rows
+            rows_by_form_index[date_index] = date_rows
 
-        return rows_by_date, []
+        return rows_by_form_index, []
                 
 
-    def _persist_member_rows(self, instance, rows_by_date):
+    def _persist_member_rows(self, instance, rows_by_form_index, date_formset):
         InvoiceMemberWorkItem.objects.filter(invoice = instance).delete()
 
         new_items = []
-        invoice_dates = list(instance.invoice_dates.all())
-        for invoice_date in invoice_dates:
-            date_key = (invoice_date.date, invoice_date.group_id)
-            for row in rows_by_date.get(date_key, []):
+        for date_index, date_form in enumerate(date_formset.forms):
+            if (
+                not hasattr(date_form, 'cleaned_data')
+                or not date_form.cleaned_data
+                or date_form.cleaned_data.get('DELETE')
+            ):
+                continue
+
+            invoice_date = date_form.instance
+            for row in rows_by_form_index.get(date_index, []):
                 worker = row['worker']
                 new_items.append(
                     InvoiceMemberWorkItem(
@@ -377,7 +383,7 @@ class InvoicesTab(OwnerScopedCrudTab):
                 self.save_instance(request, instance, form)
                 date_formset.instance = instance
                 date_formset.save()
-                self._persist_member_rows(instance, rows)
+                self._persist_member_rows(instance, rows, date_formset)
             return redirect(self.definition.route_name)
 
         return render(request, 
@@ -403,7 +409,7 @@ class InvoicesTab(OwnerScopedCrudTab):
                 self.save_instance(request, updated_instance, form)
                 date_formset.instance = updated_instance
                 date_formset.save()
-                self._persist_member_rows(updated_instance, rows)
+                self._persist_member_rows(updated_instance, rows, date_formset)
             return redirect(self.definition.route_name)
 
         return render(request, 
@@ -458,12 +464,13 @@ class InvoicesTab(OwnerScopedCrudTab):
         work_data = []
         for grouped in grouped_work.values():
 
-            if grouped['session_two_start'] < grouped['session_two_end']:
-                ts2_start = grouped['session_two_start']
-                ts2_end = grouped['session_two_end']
-            else:
-                ts2_start = None
-                ts2_end = None
+            ts2_start = None
+            ts2_end = None
+            if grouped['session_two_start'] and grouped['session_two_end']:
+                if grouped['session_two_start'] < grouped['session_two_end']:
+                    ts2_start = grouped['session_two_start']
+                    ts2_end = grouped['session_two_end']
+
             work_data.append({
                 'work_date': grouped['work_date'],
                 'worker_count': len(grouped['worker_ids']),

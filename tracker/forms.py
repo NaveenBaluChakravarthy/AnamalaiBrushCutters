@@ -282,8 +282,6 @@ class InvoiceDateInlineFormSet(forms.BaseInlineFormSet):
             date = form.cleaned_data.get('date')
             if date:
                 active_forms.append(form)
-                if date in dates:
-                    raise forms.ValidationError('Each invoice date must be unique.')
                 dates.append(date)
 
         if not active_forms:
