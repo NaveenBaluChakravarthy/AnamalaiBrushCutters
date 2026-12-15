@@ -229,6 +229,7 @@ class NavigationTabsTests(TestCase):
         response = self.client.get(reverse('tracker:invoice-list'))
 
         self.assertEqual(response.status_code, 200)
+        self.assertContains(response, '<th>Total Hours</th>', html=True)
 
     def test_invoice_summary_renders_printable_invoice_details(self):
         user = get_user_model().objects.create_user(username='invoice-summary-test')

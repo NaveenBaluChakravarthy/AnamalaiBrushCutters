@@ -46,10 +46,15 @@ class InvoicesTab(OwnerScopedCrudTab):
         invoice_rows = []
         for invoice in self.get_queryset(request):
             _, grand_total = self._invoice_labor_and_grand_total(invoice)
+            total_hours = sum(
+                (item.total_hours for item in invoice.member_work_items.all()),
+                Decimal('0.00'),
+            ).quantize(Decimal('0.01'))
             paid_total = sum((payment.amount for payment in invoice.client_payments.all()), Decimal('0.00'))
             outstanding_total = (grand_total - paid_total).quantize(Decimal('0.01'))
             invoice_rows.append({
                 'invoice': invoice,
+                'total_hours': total_hours,
                 'paid_total': paid_total,
                 'outstanding_total': outstanding_total,
             })

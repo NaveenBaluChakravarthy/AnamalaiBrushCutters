@@ -4,7 +4,6 @@
 * Group delete option
 * Client manual entry / dropdown in invoice
 * Display calculated amount after member work item adjustment.
-* Invoice should handle multiple days.
 
 
 ### Change log
@@ -16,3 +15,8 @@
 * 2026-11-17: Logo on navigation pane.
 * 2026-11-17: Logo banner on invoices.
 * 2026-11-17: Add worker tab should display only unassigned machines.
+
+* 2026-12-01: Invoice now handles multiple days.
+
+* 2026-12-15: Total Hours added to invoices list
+* 2026-12-15: Client Receivables correction in dashboard page.

@@ -19,6 +19,7 @@
                     <th>Client</th>
                     <th>Group</th>
                     <th>Hourly Rate</th>
+                    <th>Total Hours</th>
                     <th>Transport</th>
                     <th>Adjustments</th>
                     <th>Members</th>
@@ -35,6 +36,7 @@
                     <td> {{ invoice.client.client_id }} - {{ invoice.client.name }} </td>
                     <td> {{ invoice.primary_group.name|default:"-" }} </td>
                     <td> {{ invoice.client_hourly_rate }} </td>
+                    <td> {{ row.total_hours|floatformat:2 }} </td>
                     <td> {{ invoice.transport_charges }} </td>
                     <td> {{ invoice.adjustments }} </td>
                     <td> {{ invoice.member_work_items.count }} </td>
@@ -49,7 +51,7 @@
                 {% endwith %}
                 {% empty %}
                 <tr>
-                    <td colspan = "10" class = "muted">No invoices found.</td>
+                    <td colspan = "11" class = "muted">No invoices found.</td>
                 </tr>
                 {% endfor %}
             </tbody>
