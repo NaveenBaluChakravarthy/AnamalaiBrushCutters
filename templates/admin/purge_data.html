@@ -6,7 +6,9 @@
     <p>This action will permanently delete all data. User and superuser accounts will be preserved.</p>
     <p><strong>Type DELETE ALL DATA to confirm</strong></p>
 
-    <form method = "post" style = "margin-top: 16px">
+    <form method = "post"
+          style = "margin-top: 16px"
+          onsubmit="return window.confirm('Permanently delete all tracker data? This cannot be undone.');">
         {% csrf_token %}
         <div style = "margin-bottom: 12px; max-width: 360px">
             <label for = "id_confirmation" style = "display: block; margin-bottom: 6px; font-weight: 600">Confirm</label>

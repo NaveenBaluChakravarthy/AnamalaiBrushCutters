@@ -14,6 +14,12 @@ class MachineChoiceField(forms.ModelChoiceField):
 class WorkerForm(forms.ModelForm):
     machine_number = MachineChoiceField(queryset = Machine.objects.none(), required = True)
     hourly_wage = forms.DecimalField(max_digits = 10, decimal_places = 2, required = False)
+    worker_id = forms.CharField(
+        max_length = 20,
+        required = True,
+        label = 'Worker ID',
+        widget = forms.TextInput(attrs = {'autocomplete': 'off'})
+    )
 
     def __init__(self, *args, user = None, **kwargs):
         super().__init__(*args, **kwargs)
@@ -39,10 +45,22 @@ class WorkerForm(forms.ModelForm):
         self.fields['group'].label = 'Group Name'
         self.fields['group'].empty_label = 'Select a group'
 
+    def clean_worker_id(self):
+        worker_id = self.cleaned_data['worker_id'].strip()
+        if not worker_id:
+            raise forms.ValidationError('Enter a worker ID.')
+        workers = Worker.objects.filter(worker_id__iexact=worker_id)
+        if self.instance and self.instance.pk:
+            workers = workers.exclude(pk=self.instance.pk)
+        if workers.exists():
+            raise forms.ValidationError('A worker with this ID already exists.')
+        return worker_id
+
 
     class Meta:
         model = Worker
         fields = [
+            'worker_id',
             'name',
             'hourly_wage',
             'bank_account_number',

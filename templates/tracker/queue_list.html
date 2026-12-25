@@ -57,7 +57,10 @@
                     <td>
                         <div class = "actions">
                             <a class = "btn btn-compact" href = "{% url 'tracker:queue-update' queue_entry.pk %}">Edit</a>
-                            <form method = "post" action = "{% url 'tracker:queue-delete' queue_entry.pk %}" class = "inline-form">
+                            <form method = "post"
+                                  action = "{% url 'tracker:queue-delete' queue_entry.pk %}"
+                                  class = "inline-form"
+                                  data-confirm-delete="Delete this queue entry?">
                                 {% csrf_token %}
                                 <button class = "btn btn-compact btn-danger" type = "submit">Delete</button>
                             </form>

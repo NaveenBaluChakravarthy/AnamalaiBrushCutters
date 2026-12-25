@@ -20,7 +20,7 @@ class Worker(models.Model):
         related_name = 'primary_workers'        
     )
 
-    worker_id = models.CharField(max_length = 20, unique = True, editable = False)
+    worker_id = models.CharField(max_length = 20, unique = True)
     name = models.CharField(max_length = 150)
     hourly_wage = models.DecimalField(max_digits = 10, decimal_places = 2, null = True, blank = True)
     bank_account_number = models.CharField(max_length = 40)
@@ -36,16 +36,14 @@ class Worker(models.Model):
     last_session_two_end = models.TimeField(null = True, blank = True)
     created_at = models.DateTimeField(auto_now_add = True)
 
-    class Meta:
-        ordering = ['name', '-created_at']
-
     def save(self, *args, **kwargs):
-        if not self.worker_id:
-            last_worker = Worker.objects.order_by('-id').first()
-            next_id = 1 if not last_worker else last_worker.id + 1
-            self.worker_id = f'WRK-{next_id:05d}'
+        if not self.worker_id or not self.worker_id.strip():
+            raise ValueError('Worker ID is required.')
+        self.worker_id = self.worker_id.strip()
         super().save(*args, **kwargs)
 
+    class Meta:
+        ordering = ['name', '-created_at']
 
     def __str__(self):
         return f'{self.worker_id} - {self.name}'

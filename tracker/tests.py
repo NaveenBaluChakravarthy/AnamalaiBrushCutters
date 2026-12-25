@@ -41,6 +41,7 @@ class NavigationTabsTests(TestCase):
         create_machine(get_user_model().objects.create_user(username='other-machine-owner'), 'M-OTHER')
         Worker.objects.create(
             owner=user,
+            worker_id='WRK-EXISTING',
             name='Existing Worker',
             bank_account_number='123',
             bank_name='Test Bank',
@@ -53,12 +54,15 @@ class NavigationTabsTests(TestCase):
         response = self.client.get(reverse('tracker:worker-create'))
 
         self.assertEqual(response.status_code, 200)
+        self.assertIn('worker_id', response.context['form'].fields)
+        self.assertContains(response, 'Worker ID')
         machine_field = response.context['form'].fields['machine_number']
         self.assertEqual(list(machine_field.queryset), [available_machine])
         self.assertContains(response, available_machine.chassis_number)
         self.assertNotContains(response, assigned_machine.chassis_number)
 
         worker_data = {
+            'worker_id': 'WRK-NEW',
             'name': 'New Worker',
             'bank_account_number': '456',
             'bank_name': 'Test Bank',
@@ -80,6 +84,7 @@ class NavigationTabsTests(TestCase):
         user = get_user_model().objects.create_user(username='dashboard-test')
         worker = Worker.objects.create(
             owner=user,
+            worker_id='WRK-DASHBOARD',
             name='Dashboard Worker',
             bank_account_number='123',
             bank_name='Test Bank',
@@ -178,6 +183,7 @@ class NavigationTabsTests(TestCase):
         user = get_user_model().objects.create_user(username='worker-report-test')
         worker = Worker.objects.create(
             owner=user,
+            worker_id='WRK-REPORT',
             name='Test Worker',
             bank_account_number='123',
             bank_name='Test Bank',
@@ -244,6 +250,7 @@ class NavigationTabsTests(TestCase):
         worker = Worker.objects.create(
             owner=user,
             group=group,
+            worker_id='WRK-PRINTABLE',
             name='Printable Worker',
             bank_account_number='123',
             bank_name='Test Bank',
@@ -302,6 +309,7 @@ class NavigationTabsTests(TestCase):
             Worker.objects.create(
                 owner=user,
                 group=group,
+                worker_id=f'WRK-GROUP-{index}',
                 name=f'Grouped Worker {index}',
                 hourly_wage='20.00',
                 bank_account_number=f'123{index}',
@@ -347,6 +355,7 @@ class NavigationTabsTests(TestCase):
         user = get_user_model().objects.create_user(username='worker-summary-payment-test')
         worker = Worker.objects.create(
             owner=user,
+            worker_id='WRK-SUMMARY',
             name='Summary Payment Worker',
             hourly_wage='20.00',
             bank_account_number='123',
@@ -447,6 +456,7 @@ class NavigationTabsTests(TestCase):
         worker = Worker.objects.create(
             owner=user,
             group=group,
+            worker_id='WRK-MEMBER',
             name='Member Test Worker',
             hourly_wage='20.00',
             bank_account_number='123',
@@ -507,6 +517,7 @@ class NavigationTabsTests(TestCase):
         worker = Worker.objects.create(
             owner=user,
             group=group,
+            worker_id='WRK-RANGE',
             name='Range Test Worker',
             hourly_wage='20.00',
             bank_account_number='123',
@@ -578,6 +589,7 @@ class NavigationTabsTests(TestCase):
         worker = Worker.objects.create(
             owner=user,
             group=group,
+            worker_id='WRK-SAME-DATE',
             name='Same Date Worker',
             hourly_wage='20.00',
             bank_account_number='123',
@@ -647,6 +659,7 @@ class NavigationTabsTests(TestCase):
         worker = Worker.objects.create(
             owner=user,
             group=group,
+            worker_id='WRK-DELETE-DATE',
             name='Delete Date Worker',
             hourly_wage='20.00',
             bank_account_number='123',
@@ -739,6 +752,7 @@ class NavigationTabsTests(TestCase):
         worker = Worker.objects.create(
             owner=user,
             group=group,
+            worker_id='WRK-IMMEDIATE',
             name='Immediate Delete Worker',
             hourly_wage='20.00',
             bank_account_number='123',
@@ -802,6 +816,7 @@ class NavigationTabsTests(TestCase):
         worker = Worker.objects.create(
             owner=user,
             group=group,
+            worker_id='WRK-TIME-FORMAT',
             name='W1',
             hourly_wage='20.00',
             bank_account_number='123',
@@ -856,6 +871,7 @@ class NavigationTabsTests(TestCase):
         worker = Worker.objects.create(
             owner=user,
             group=group,
+            worker_id='WRK-SESSION-TWO',
             name='Session Two Worker',
             hourly_wage='20.00',
             bank_account_number='123',
@@ -910,6 +926,7 @@ class NavigationTabsTests(TestCase):
         worker = Worker.objects.create(
             owner=user,
             group=group,
+            worker_id='WRK-FIRST-CLICK',
             name='First Click Worker',
             hourly_wage='20.00',
             bank_account_number='123',
@@ -960,6 +977,7 @@ class NavigationTabsTests(TestCase):
         worker = Worker.objects.create(
             owner=user,
             group=group,
+            worker_id='WRK-UPDATE',
             name='Update Test Worker',
             hourly_wage='20.00',
             bank_account_number='123',
@@ -1051,6 +1069,7 @@ class NavigationTabsTests(TestCase):
         worker = Worker.objects.create(
             owner=user,
             group=group,
+            worker_id='WRK-INVALID-TIME',
             name='Invalid Time Worker',
             hourly_wage='20.00',
             bank_account_number='123',
@@ -1135,6 +1154,7 @@ class NavigationTabsTests(TestCase):
         worker = Worker.objects.create(
             owner=user,
             group=group,
+            worker_id='WRK-HOURS',
             name='Hours Report Worker',
             hourly_wage='20.00',
             bank_account_number='123',

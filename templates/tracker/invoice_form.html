@@ -127,6 +127,9 @@
         ];
         memberRow.querySelectorAll('input[type=time]').forEach((input, i) => input.value = times[i]);
         memberRow.querySelector('button').addEventListener('click', () => {
+            if (!window.confirm('Remove this worker from the invoice?')) {
+                return;
+            }
             memberRow.remove();
             updateEmptyState(row);
         });
@@ -207,6 +210,10 @@
     }
 
     async function removeDateImmediately(row, button) {
+        if (!window.confirm('Remove this work date?')) {
+            return;
+        }
+
         const rows = Array.from(document.querySelectorAll('.invoice-date-row'));
         if (rows.length <= 1) {
             window.alert('An invoice must have at least one work date.');
