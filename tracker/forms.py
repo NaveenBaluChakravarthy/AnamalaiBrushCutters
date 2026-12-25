@@ -12,8 +12,13 @@ class MachineChoiceField(forms.ModelChoiceField):
 
 
 class WorkerForm(forms.ModelForm):
-    machine_number = MachineChoiceField(queryset = Machine.objects.none(), required = True)
+    machine_number = MachineChoiceField(queryset = Machine.objects.none(), required = False)
     hourly_wage = forms.DecimalField(max_digits = 10, decimal_places = 2, required = False)
+    release_machine = forms.BooleanField(
+        required = False,
+        label = 'Release current machine',
+        help_text = 'Remove the machine assignment from this worker.'
+    )
     worker_id = forms.CharField(
         max_length = 20,
         required = True,
@@ -35,6 +40,8 @@ class WorkerForm(forms.ModelForm):
 
         self.fields['machine_number'].queryset = machines
         self.fields['machine_number'].empty_label = 'Select a machine'
+        if not self.instance or not self.instance.pk or not self.instance.machine_number:
+            self.fields.pop('release_machine')
 
         groups = Group.objects.none()
         if user and user.is_authenticated:
@@ -56,6 +63,11 @@ class WorkerForm(forms.ModelForm):
             raise forms.ValidationError('A worker with this ID already exists.')
         return worker_id
 
+    def clean_machine_number(self):
+        if self.cleaned_data.get('release_machine'):
+            return None
+        return self.cleaned_data.get('machine_number')
+
 
     class Meta:
         model = Worker
@@ -69,6 +81,7 @@ class WorkerForm(forms.ModelForm):
             'phone_number',
             'group',
             'machine_number',
+            'release_machine',
             'photo'
         ]
 

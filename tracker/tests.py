@@ -3,6 +3,7 @@ from decimal import Decimal
 from datetime import date, timedelta
 
 from django.contrib.auth import get_user_model
+from django.db import IntegrityError, transaction
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
@@ -79,6 +80,81 @@ class NavigationTabsTests(TestCase):
 
         self.assertEqual(response.status_code, 302)
         self.assertEqual(Worker.objects.get(name='New Worker').machine_number, available_machine)
+
+    def test_worker_update_can_release_assigned_machine(self):
+        user = get_user_model().objects.create_user(username='worker-release-test')
+        machine = create_machine(user, 'M-RELEASE')
+        worker = Worker.objects.create(
+            owner=user,
+            worker_id='WRK-RELEASE',
+            name='Release Worker',
+            bank_account_number='123',
+            bank_name='Test Bank',
+            bank_branch_code='001',
+            phone_number='555-0199',
+            machine_number=machine,
+        )
+        self.client.force_login(user)
+
+        response = self.client.post(reverse('tracker:worker-update', args=[worker.pk]), {
+            'worker_id': worker.worker_id,
+            'name': worker.name,
+            'bank_account_number': worker.bank_account_number,
+            'bank_name': worker.bank_name,
+            'bank_branch_code': worker.bank_branch_code,
+            'phone_number': worker.phone_number,
+            'release_machine': 'on',
+        })
+
+        self.assertEqual(response.status_code, 302)
+        worker.refresh_from_db()
+        self.assertIsNone(worker.machine_number)
+        machine.refresh_from_db()
+        self.assertFalse(hasattr(machine, 'worker'))
+
+    def test_worker_can_be_created_without_a_machine(self):
+        user = get_user_model().objects.create_user(username='worker-without-machine-test')
+        self.client.force_login(user)
+
+        response = self.client.post(reverse('tracker:worker-create'), {
+            'worker_id': 'WRK-NO-MACHINE',
+            'name': 'Worker Without Machine',
+            'bank_account_number': '123',
+            'bank_name': 'Test Bank',
+            'bank_branch_code': '001',
+            'phone_number': '555-0188',
+        })
+
+        self.assertEqual(response.status_code, 302)
+        worker = Worker.objects.get(worker_id='WRK-NO-MACHINE')
+        self.assertIsNone(worker.machine_number)
+
+    def test_machine_cannot_be_assigned_to_two_workers(self):
+        user = get_user_model().objects.create_user(username='worker-machine-unique-test')
+        machine = create_machine(user, 'M-UNIQUE')
+        Worker.objects.create(
+            owner=user,
+            worker_id='WRK-FIRST-MACHINE',
+            name='First Machine Worker',
+            bank_account_number='123',
+            bank_name='Test Bank',
+            bank_branch_code='001',
+            phone_number='555-0177',
+            machine_number=machine,
+        )
+
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                Worker.objects.create(
+                    owner=user,
+                    worker_id='WRK-SECOND-MACHINE',
+                    name='Second Machine Worker',
+                    bank_account_number='456',
+                    bank_name='Test Bank',
+                    bank_branch_code='002',
+                    phone_number='555-0178',
+                    machine_number=machine,
+                )
 
     def test_dashboard_calculates_worker_payables(self):
         user = get_user_model().objects.create_user(username='dashboard-test')
