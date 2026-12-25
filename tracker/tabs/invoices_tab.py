@@ -72,11 +72,13 @@ class InvoicesTab(OwnerScopedCrudTab):
         groups = Group.objects.filter(owner = request.user).prefetch_related('primary_workers')
         payload = {}
         for group in groups:
+            workers = group.primary_workers.all().order_by('name', 'worker_id')
             payload[str(group.pk)] = [{
                 'id': worker.pk,
+                'serial': serial,
                 'label': f'{worker.worker_id} - {worker.name}'
             }
-            for worker in group.primary_workers.all().order_by('name', 'worker_id')
+            for serial, worker in enumerate(workers, start=1)
             ]
             
         return payload

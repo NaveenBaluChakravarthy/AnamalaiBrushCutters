@@ -117,7 +117,7 @@
             <div class="field" style="margin-bottom:0"><label style="font-size:.76rem;margin-bottom:2px">S2 Start</label><input type="time" autocomplete="off" name="member_session_two_start_${index}[]"></div>
             <div class="field" style="margin-bottom:0"><label style="font-size:.76rem;margin-bottom:2px">S2 End</label><input type="time" autocomplete="off" name="member_session_two_end_${index}[]"></div>
             <button type="button" class="btn btn-danger btn-compact">Remove</button>`;
-        memberRow.querySelector('strong').textContent = member.label;
+        memberRow.querySelector('strong').textContent = `${member.serial}. ${member.label}`;
         memberRow.querySelector('input[type=hidden]').value = member.id;
         const times = [
             existing ? existing.session_one_start : (s1 ? s1.value : ''),
@@ -131,9 +131,18 @@
                 return;
             }
             memberRow.remove();
+            updateWorkerSerials(row);
             updateEmptyState(row);
         });
         return memberRow;
+    }
+
+    function updateWorkerSerials(row) {
+        const workerRows = Array.from(row.querySelectorAll('[data-member-row]'));
+        workerRows.forEach((workerRow, index) => {
+            const label = workerRow.querySelector('strong');
+            label.textContent = `${index + 1}. ${label.textContent.replace(/^\d+\.\s*/, '')}`;
+        });
     }
 
     function updateEmptyState(row) {
@@ -160,6 +169,7 @@
         (membersData[groupInput.value] || []).forEach(member => {
             container.appendChild(createMemberRow(row, member, index, preserveExisting));
         });
+        updateWorkerSerials(row);
         updateEmptyState(row);
     }
 
