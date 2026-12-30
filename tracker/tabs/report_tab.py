@@ -22,7 +22,11 @@ class ReportTab(BaseTab):
 
     def list(self, request):
         section = request.GET.get('section', 'client')
-        if section not in ('client', 'worker', 'day', 'invoice'):
+        if section in ('invoice', 'works'):
+            section = 'works'
+        elif section in ('day', 'transactions'):
+            section = 'transactions'
+        if section not in ('client', 'worker', 'works', 'transactions'):
             section = 'client'
 
         clients = Client.objects.filter(owner = request.user).order_by('name', 'client_id')
@@ -104,7 +108,7 @@ class ReportTab(BaseTab):
                 client_totals['total_charges'] = client_totals['total_charges'].quantize(Decimal('0.01'))
                 client_totals['hourly_rates'] = sorted(hourly_rates)
 
-        elif section == 'invoice':
+        elif section == 'works':
             start_date = parse_date(invoice_start_date) if invoice_start_date else None
             end_date = parse_date(invoice_end_date) if invoice_end_date else None
 
@@ -172,7 +176,7 @@ class ReportTab(BaseTab):
                 ).quantize(Decimal('0.01'))
 
 
-        elif section == 'day':
+        elif section == 'transactions':
             start_date = parse_date(day_start_date) if day_start_date else None
             end_date = parse_date(day_end_date) if day_end_date else None
 

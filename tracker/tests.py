@@ -312,6 +312,8 @@ class NavigationTabsTests(TestCase):
         self.assertContains(response, 'Test Group')
         self.assertContains(response, '20.00')
         self.assertContains(response, '40.00')
+        self.assertNotContains(response, '<th>Worker ID</th>', html=True)
+        self.assertNotContains(response, '<th>Name</th>', html=True)
 
     def test_invoice_report_lists_invoices_in_date_range(self):
         user = get_user_model().objects.create_user(username='invoice-range-report-test')
@@ -374,7 +376,7 @@ class NavigationTabsTests(TestCase):
         response = self.client.get(
             reverse('tracker:report-list'),
             {
-                'section': 'invoice',
+                'section': 'works',
                 'invoice_start_date': start_date.isoformat(),
                 'invoice_end_date': end_date.isoformat(),
             },
@@ -1416,7 +1418,7 @@ class NavigationTabsTests(TestCase):
         response = self.client.get(
             reverse('tracker:report-list'),
             {
-                'section': 'day',
+                'section': 'transactions',
                 'start_date': start_date.isoformat(),
                 'end_date': end_date.isoformat(),
             },
