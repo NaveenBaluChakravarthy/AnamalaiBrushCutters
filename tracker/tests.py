@@ -23,7 +23,7 @@ from .models import (
     Worker,
     WorkerPayment,
 )
-from .forms import InvoiceForm
+from .forms import InvoiceForm, MachineForm
 
 
 def create_machine(owner, chassis_number):
@@ -354,6 +354,24 @@ class NavigationTabsTests(TestCase):
         response = self.client.get(reverse('tracker:machine-list'))
 
         self.assertEqual(response.status_code, 200)
+
+    def test_machine_chassis_number_must_be_unique(self):
+        user = get_user_model().objects.create_user(username='machine-unique-test')
+        Machine.objects.create(
+            owner=user,
+            make='Unique Make',
+            model='Unique Model',
+            chassis_number='UNIQUE-CHASSIS-001',
+        )
+
+        form = MachineForm(data={
+            'make': 'Duplicate Make',
+            'model': 'Duplicate Model',
+            'chassis_number': 'UNIQUE-CHASSIS-001',
+        })
+
+        self.assertFalse(form.is_valid())
+        self.assertIn('chassis_number', form.errors)
 
     def test_machine_page_searches_make_model_and_number(self):
         user = get_user_model().objects.create_user(username='machine-search-test')

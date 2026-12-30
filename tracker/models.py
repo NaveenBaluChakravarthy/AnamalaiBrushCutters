@@ -98,7 +98,7 @@ class Machine(models.Model):
     machine_id = models.CharField(max_length = 20, unique = True, editable = False)
     make = models.CharField(max_length = 150)
     model = models.CharField(max_length = 30)
-    chassis_number = models.CharField(max_length = 150)
+    chassis_number = models.CharField(max_length = 150, unique = True)
     created_at = models.DateTimeField(auto_now_add = True)
 
     class Meta:
