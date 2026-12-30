@@ -1710,6 +1710,33 @@ class NavigationTabsTests(TestCase):
             ).exists()
         )
 
+    def test_adding_paid_consumable_records_payment_immediately(self):
+        user = get_user_model().objects.create_user(username='consumable-paid-test')
+        self.client.force_login(user)
+        payment_date = timezone.localdate()
+
+        form_response = self.client.get(reverse('tracker:consumable-create'))
+        self.assertContains(form_response, 'name="paid"')
+
+        response = self.client.post(
+            reverse('tracker:consumable-create'),
+            {
+                'date': payment_date.isoformat(),
+                'payment_category': 'Machine spares',
+                'vendor_name': 'Paid Supplier',
+                'amount': '45.50',
+                'paid': 'on',
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        consumable = Consumable.objects.get(owner=user, vendor_name='Paid Supplier')
+        payment = ConsumablePayment.objects.get(consumable=consumable)
+        self.assertEqual(payment.owner, user)
+        self.assertEqual(payment.payment_date, payment_date)
+        self.assertEqual(payment.amount, Decimal('45.50'))
+        self.assertEqual(payment.remark, 'Consumable Payment')
+
     def test_remove_old_queue_entries_keeps_recent_entries(self):
         user = get_user_model().objects.create_user(username='queue-cleanup-test')
         old_entry = QueueEntry.objects.create(

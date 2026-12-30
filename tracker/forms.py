@@ -178,10 +178,13 @@ class ConsumableForm(forms.ModelForm):
         max_length = 150,
         widget = forms.TextInput(attrs = {'list': 'consumable-category-options'})
     )
+    paid = forms.BooleanField(required=False, label='Paid')
 
     def __init__(self, *args, user = None, **kwargs):
         super().__init__(*args, **kwargs)
         self.category_options = list(ConsumableCategory.objects.order_by('name'))
+        if self.instance and self.instance.pk:
+            self.fields.pop('paid', None)
         if self.instance and self.instance.pk and not self.is_bound:
             category = next(
                 (item for item in self.category_options

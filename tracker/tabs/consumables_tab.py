@@ -2,7 +2,7 @@ from decimal import Decimal
 from django.shortcuts import render, get_object_or_404, redirect
 
 from ..forms import ConsumableForm, ConsumablePaymentForm
-from ..models import Consumable
+from ..models import Consumable, ConsumablePayment
 from .base import OwnerScopedCrudTab, TabDefinition
 
 class ConsumablesTab(OwnerScopedCrudTab):
@@ -41,6 +41,17 @@ class ConsumablesTab(OwnerScopedCrudTab):
                 'payments': list(consumable.payments.all().order_by('-payment_date'))
             })
         return {'consumable_rows': rows}
+
+    def post_save(self, request, instance, form):
+        if request.method == 'POST' and form.cleaned_data.get('paid'):
+            ConsumablePayment.objects.create(
+                owner=request.user,
+                consumable=instance,
+                payment_date=instance.date,
+                amount=instance.amount,
+                remark='Consumable Payment',
+            )
+        return None
 
 
     def payment(self, request, pk):
