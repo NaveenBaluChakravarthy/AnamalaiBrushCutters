@@ -55,7 +55,7 @@ class WorkerSummaryTab(BaseTab):
                 'net_balance': net_balance.quantize(Decimal('0.01'))
                 }
             )
-        return sorted(rows, key = lambda x: (x['net_balance'], x['worker'].name, x['worker'].worker_id))
+        return sorted(rows, key = lambda x: (x['net_balance'], x['worker'].group.name, x['worker'].name))
 
 
     def list(self, request):
