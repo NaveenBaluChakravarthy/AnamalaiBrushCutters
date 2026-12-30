@@ -189,6 +189,40 @@ class NavigationTabsTests(TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertEqual(Worker.objects.get(name='New Worker').machine_number, available_machine)
 
+    def test_worker_tabs_sort_workers_by_group_name(self):
+        user = get_user_model().objects.create_user(username='worker-group-sort-test')
+        group_z = Group.objects.create(owner=user, name='Zeta Group')
+        group_a = Group.objects.create(owner=user, name='Alpha Group')
+        worker_z = Worker.objects.create(
+            owner=user,
+            group=group_z,
+            worker_id='WRK-Z',
+            name='Zed Worker',
+            bank_account_number='123',
+            bank_name='Test Bank',
+            bank_branch_code='001',
+            phone_number='555-0137',
+        )
+        worker_a = Worker.objects.create(
+            owner=user,
+            group=group_a,
+            worker_id='WRK-A',
+            name='Amy Worker',
+            bank_account_number='123',
+            bank_name='Test Bank',
+            bank_branch_code='001',
+            phone_number='555-0138',
+        )
+        self.client.force_login(user)
+
+        worker_response = self.client.get(reverse('tracker:worker-list'))
+        summary_response = self.client.get(reverse('tracker:worker-summary-list'))
+
+        worker_ids = [worker.pk for worker in worker_response.context['workers']]
+        summary_ids = [row['worker'].pk for row in summary_response.context['worker_rows']]
+        self.assertEqual(worker_ids, [worker_a.pk, worker_z.pk])
+        self.assertEqual(summary_ids, [worker_a.pk, worker_z.pk])
+
     def test_worker_update_can_release_assigned_machine(self):
         user = get_user_model().objects.create_user(username='worker-release-test')
         machine = create_machine(user, 'M-RELEASE')

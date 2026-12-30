@@ -36,6 +36,16 @@ class WorkersTab(OwnerScopedCrudTab):
 
     def get_list_context(self, request):
         context = super().get_list_context(request)
+        workers = list(context['workers'])
+        workers.sort(
+            key = lambda worker: (
+                1 if worker.group is None else 0,
+                worker.group.name.casefold() if worker.group else '',
+                worker.name.casefold(),
+                worker.worker_id.casefold(),
+            )
+        )
+        context['workers'] = workers
         context['search_query'] = request.GET.get('q', '').strip()
         context['worker_count'] = Worker.objects.filter(owner=request.user).count()
         return context
