@@ -1561,6 +1561,42 @@ class NavigationTabsTests(TestCase):
             ).exists()
         )
 
+    def test_remove_old_queue_entries_keeps_recent_entries(self):
+        user = get_user_model().objects.create_user(username='queue-cleanup-test')
+        old_entry = QueueEntry.objects.create(
+            owner=user,
+            commitment_time=timezone.now() - timedelta(days=15),
+            customer='Old Customer',
+            phone_number='555-0101',
+            farm_size='1.00',
+        )
+        recent_entry = QueueEntry.objects.create(
+            owner=user,
+            commitment_time=timezone.now() - timedelta(days=7),
+            customer='Recent Customer',
+            phone_number='555-0102',
+            farm_size='2.00',
+        )
+        other_entry = QueueEntry.objects.create(
+            owner=get_user_model().objects.create_user(username='queue-cleanup-other'),
+            commitment_time=timezone.now() - timedelta(days=30),
+            customer='Other Customer',
+            phone_number='555-0103',
+            farm_size='3.00',
+        )
+        self.client.force_login(user)
+
+        list_response = self.client.get(reverse('tracker:queue-list'))
+        cleanup_response = self.client.post(reverse('tracker:queue-remove-old'))
+
+        self.assertEqual(list_response.status_code, 200)
+        self.assertContains(list_response, 'Remove Entries Older Than 2 Weeks')
+        self.assertContains(list_response, '(1)')
+        self.assertRedirects(cleanup_response, reverse('tracker:queue-list'))
+        self.assertFalse(QueueEntry.objects.filter(pk=old_entry.pk).exists())
+        self.assertTrue(QueueEntry.objects.filter(pk=recent_entry.pk).exists())
+        self.assertTrue(QueueEntry.objects.filter(pk=other_entry.pk).exists())
+
     def test_queue_entry_can_be_edited_from_queue_list(self):
         user = get_user_model().objects.create_user(username='queue-edit-test')
         queue_entry = QueueEntry.objects.create(

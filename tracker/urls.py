@@ -29,6 +29,7 @@ urlpatterns = [
     path('queue/', views.queue_tab.as_view('list'), name = 'queue-list'),
     path('queue/<int:pk>/edit/', views.queue_tab.as_view('update'), name = 'queue-update'),
     path('queue/<int:pk>/delete/', views.queue_tab.as_view('delete'), name = 'queue-delete'),
+    path('queue/remove-old/', views.queue_tab.as_view('remove_old'), name = 'queue-remove-old'),
 
     path('groups/', views.groups_tab.as_view('list'), name = 'group-list'),
     path('groups/new/', views.groups_tab.as_view('create'), name = 'group-create'),
