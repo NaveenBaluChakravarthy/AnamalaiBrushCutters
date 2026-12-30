@@ -22,7 +22,7 @@ class ReportTab(BaseTab):
 
     def list(self, request):
         section = request.GET.get('section', 'client')
-        if section not in ('client', 'worker', 'day'):
+        if section not in ('client', 'worker', 'day', 'invoice'):
             section = 'client'
 
         clients = Client.objects.filter(owner = request.user).order_by('name', 'client_id')
@@ -36,6 +36,9 @@ class ReportTab(BaseTab):
         day_transactions = []
         day_start_date = request.GET.get('start_date', '').strip()
         day_end_date = request.GET.get('end_date', '').strip()
+        invoice_start_date = request.GET.get('invoice_start_date', '').strip()
+        invoice_end_date = request.GET.get('invoice_end_date', '').strip()
+        invoice_rows = []
         opening_balance = Decimal('0.00')
         closing_balance = Decimal('0.00')
 
@@ -49,6 +52,11 @@ class ReportTab(BaseTab):
             'total_earnings': Decimal('0.00'),
             'total_payments': Decimal('0.00'),
             'net_balance': Decimal('0.00')
+        }
+
+        invoice_totals = {
+            'invoice_count': 0,
+            'total_charges': Decimal('0.00')
         }
 
         if section == 'client':
@@ -95,6 +103,43 @@ class ReportTab(BaseTab):
                 client_totals['total_hours'] = client_totals['total_hours'].quantize(Decimal('0.01'))
                 client_totals['total_charges'] = client_totals['total_charges'].quantize(Decimal('0.01'))
                 client_totals['hourly_rates'] = sorted(hourly_rates)
+
+        elif section == 'invoice':
+            start_date = parse_date(invoice_start_date) if invoice_start_date else None
+            end_date = parse_date(invoice_end_date) if invoice_end_date else None
+
+            if start_date and end_date and start_date > end_date:
+                start_date, end_date = end_date, start_date
+                invoice_start_date, invoice_end_date = str(start_date), str(end_date)
+
+            if start_date and end_date:
+                invoices = (
+                    Invoice.objects.filter(
+                        owner=request.user,
+                        date__gte=start_date,
+                        date__lte=end_date,
+                    )
+                    .select_related('client', 'group')
+                    .prefetch_related('member_work_items')
+                    .order_by('-date', '-created_at')
+                )
+
+                for invoice in invoices:
+                    _, grand_total = self._invoice_totals(invoice)
+                    worker_count = len({
+                        item.worker_id
+                        for item in invoice.member_work_items.all()
+                        if item.worker_id
+                    })
+                    invoice_rows.append({
+                        'invoice': invoice,
+                        'worker_count': worker_count,
+                        'grand_total': grand_total,
+                    })
+                    invoice_totals['total_charges'] += grand_total
+
+                invoice_totals['invoice_count'] = len(invoice_rows)
+                invoice_totals['total_charges'] = invoice_totals['total_charges'].quantize(Decimal('0.01'))
 
         elif section == 'worker':
             selected_worker_id = request.GET.get('worker_id')
@@ -259,6 +304,11 @@ class ReportTab(BaseTab):
             'worker_items': worker_items,
             'worker_payments': worker_payments,
             'worker_totals': worker_totals,
+
+            'invoice_rows': invoice_rows,
+            'invoice_totals': invoice_totals,
+            'invoice_start_date': invoice_start_date,
+            'invoice_end_date': invoice_end_date,
             
             'day_transactions': day_transactions,
             'day_start_date': day_start_date,

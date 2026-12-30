@@ -35,6 +35,15 @@ def create_machine(owner, chassis_number):
 
 
 class NavigationTabsTests(TestCase):
+    def test_logout_redirects_to_login_page(self):
+        user = get_user_model().objects.create_user(username='logout-test')
+        self.client.force_login(user)
+
+        response = self.client.post(reverse('logout'))
+
+        self.assertRedirects(response, reverse('login'))
+        self.assertFalse(response.wsgi_request.user.is_authenticated)
+
     def test_worker_create_form_shows_only_unassigned_owned_machines(self):
         user = get_user_model().objects.create_user(username='worker-machine-form-test')
         assigned_machine = create_machine(user, 'M-ASSIGNED')
@@ -303,6 +312,86 @@ class NavigationTabsTests(TestCase):
         self.assertContains(response, 'Test Group')
         self.assertContains(response, '20.00')
         self.assertContains(response, '40.00')
+
+    def test_invoice_report_lists_invoices_in_date_range(self):
+        user = get_user_model().objects.create_user(username='invoice-range-report-test')
+        client = Client.objects.create(
+            owner=user,
+            name='Range Report Client',
+            phone_number='555-0110',
+            farm_location='Test farm',
+            farm_size='2.00',
+        )
+        outside_client = Client.objects.create(
+            owner=user,
+            name='Outside Range Client',
+            phone_number='555-0111',
+            farm_location='Outside farm',
+            farm_size='1.00',
+        )
+        group = Group.objects.create(owner=user, name='Range Report Group')
+        worker = Worker.objects.create(
+            owner=user,
+            group=group,
+            worker_id='WRK-RANGE',
+            name='Range Report Worker',
+            hourly_wage='20.00',
+            bank_account_number='123',
+            bank_name='Test Bank',
+            bank_branch_code='001',
+            phone_number='555-0112',
+            machine_number=create_machine(user, 'M-RANGE'),
+        )
+        start_date = timezone.localdate()
+        end_date = start_date + timedelta(days=5)
+        invoice = Invoice.objects.create(
+            owner=user,
+            date=start_date,
+            client=client,
+            client_hourly_rate='100.00',
+            group=group,
+            transport_charges='25.00',
+        )
+        InvoiceMemberWorkItem.objects.create(
+            invoice=invoice,
+            worker=worker,
+            work_date=start_date,
+            group_name=group.name,
+            hourly_rate='100.00',
+            worker_hourly_wage='20.00',
+            total_hours='1.2500',
+        )
+        outside_invoice = Invoice.objects.create(
+            owner=user,
+            date=end_date + timedelta(days=1),
+            client=outside_client,
+            client_hourly_rate='80.00',
+            group=group,
+            transport_charges='0.00',
+        )
+        self.client.force_login(user)
+
+        response = self.client.get(
+            reverse('tracker:report-list'),
+            {
+                'section': 'invoice',
+                'invoice_start_date': start_date.isoformat(),
+                'invoice_end_date': end_date.isoformat(),
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Works Report:')
+        self.assertContains(response, 'Invoice Date')
+        self.assertContains(response, start_date.isoformat())
+        self.assertContains(response, 'Range Report Client')
+        self.assertContains(response, '100.00')
+        self.assertContains(response, '150.00')
+        self.assertNotContains(response, 'Outside Range Client')
+        self.assertEqual(response.context['invoice_totals']['invoice_count'], 1)
+        self.assertEqual(response.context['invoice_totals']['total_charges'], Decimal('150.00'))
+        self.assertEqual(response.context['invoice_rows'][0]['worker_count'], 1)
+        self.assertNotIn(outside_invoice, [row['invoice'] for row in response.context['invoice_rows']])
 
     def test_authenticated_invoice_list_renders(self):
         user = get_user_model().objects.create_user(username='invoice-list-test')
@@ -1280,6 +1369,16 @@ class NavigationTabsTests(TestCase):
         start_date = timezone.localdate().replace(day=1)
         end_date = timezone.localdate()
         previous_date = start_date - timedelta(days=1)
+        worker = Worker.objects.create(
+            owner=user,
+            worker_id='WRK-DAY-PAYMENT',
+            name='Day Payment Worker',
+            bank_account_number='123',
+            bank_name='Test Bank',
+            bank_branch_code='001',
+            phone_number='555-0130',
+            machine_number=create_machine(user, 'M-DAY-PAYMENT'),
+        )
         prior_consumable = Consumable.objects.create(
             owner=user,
             date=previous_date,
@@ -1305,6 +1404,13 @@ class NavigationTabsTests(TestCase):
             payment_date=end_date,
             amount='20.00',
         )
+        WorkerPayment.objects.create(
+            owner=user,
+            worker=worker,
+            payment_date=end_date,
+            amount='30.00',
+            remark='Worker wages',
+        )
         self.client.force_login(user)
 
         response = self.client.get(
@@ -1318,9 +1424,12 @@ class NavigationTabsTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context['opening_balance'], Decimal('-110.00'))
-        self.assertEqual(response.context['closing_balance'], Decimal('-180.00'))
-        self.assertEqual(len(response.context['day_transactions']), 2)
+        self.assertEqual(response.context['closing_balance'], Decimal('-210.00'))
+        self.assertEqual(len(response.context['day_transactions']), 3)
         self.assertContains(response, 'Current Supplier')
+        self.assertContains(response, 'Worker Payment')
+        self.assertContains(response, 'WRK-DAY-PAYMENT - Day Payment Worker')
+        self.assertContains(response, 'Worker wages')
 
     def test_group_create_form_renders_member_selection(self):
         user = get_user_model().objects.create_user(username='group-create-test')

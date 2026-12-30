@@ -53,7 +53,8 @@
     <div class = "actions" style = "margin-bottom: 10px;">
         <a class = "btn {% if section == 'client' %}btn-primary{% endif %}" href="{% url 'tracker:report-list' %}?section=client">Client</a>
         <a class = "btn {% if section == 'worker' %}btn-primary{% endif %}" href="{% url 'tracker:report-list' %}?section=worker">Worker</a>
-        <a class = "btn {% if section == 'day' %}btn-primary{% endif %}" href="{% url 'tracker:report-list' %}?section=day">Day</a>
+        <a class = "btn {% if section == 'invoice' %}btn-primary{% endif %}" href="{% url 'tracker:report-list' %}?section=invoice">Works</a>
+        <a class = "btn {% if section == 'day' %}btn-primary{% endif %}" href="{% url 'tracker:report-list' %}?section=day">Transactions</a>
     </div>
 
     {% if section == 'client' %}
@@ -89,6 +90,77 @@
     {% endif %}
 
 
+    {% if section == 'invoice' %}
+    <form method = "get" class = "actions" style = "align-items: flex-end; gap: 10px;">
+        <input type = "hidden" name = "section" value = "invoice">
+        <div class = "field" style = "margin-bottom: 0;">
+            <label for = "id_invoice_start_date">Start Date</label>
+            <input type = "date" name = "invoice_start_date" id = "id_invoice_start_date" value = "{{ invoice_start_date }}">
+        </div>
+        <div class = "field" style = "margin-bottom: 0;">
+            <label for = "id_invoice_end_date">End Date</label>
+            <input type = "date" name = "invoice_end_date" id = "id_invoice_end_date" value = "{{ invoice_end_date }}">
+        </div>
+        <button class = "btn btn-primary" type = "submit">Load Works Report</button>
+    </form>
+    {% endif %}
+
+    {% if section == 'invoice' %}
+    <div class = "card">
+        {% if invoice_start_date and invoice_end_date %}
+        <div class = "header" style = "margin-bottom: 8px; align-items: flex-start;">
+            <div>
+                <h2 class = "title" style = "font-size: 1.05rem;">Works Report: {{ invoice_start_date }} to {{ invoice_end_date }}</h2>
+            </div>
+        </div>
+
+        <div class = "row" style = "grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 10px;">
+            <div class = "card" style = "padding: 8px;">
+                <p class = "muted" style = "margin: 0 0 4px 0;">Number of Invoices</p>
+                <strong>{{ invoice_totals.invoice_count }}</strong>
+            </div>
+            <div class = "card" style = "padding: 8px;">
+                <p class = "muted" style = "margin: 0 0 4px 0;">Total Charges</p>
+                <strong>{{ invoice_totals.total_charges }}</strong>
+            </div>
+        </div>
+
+        <div class = "table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Invoice #</th>
+                        <th>Invoice Date</th>
+                        <th>Client</th>
+                        <th>Number of Workers</th>
+                        <th>Client Hourly Rate</th>
+                        <th>Total Charges</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in invoice_rows %}
+                    <tr>
+                        <td>#{{ row.invoice.pk }}</td>
+                        <td>{{ row.invoice.date|date:"Y-m-d" }}</td>
+                        <td>{{ row.invoice.client.client_id }} - {{ row.invoice.client.name }}</td>
+                        <td>{{ row.worker_count }}</td>
+                        <td>{{ row.invoice.client_hourly_rate }}</td>
+                        <td>{{ row.grand_total }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan = "6" class = "muted">No invoices found in this date range</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class = "muted">Please select a start and end date to view the report.</p>
+        {% endif %}
+    </div>
+    {% endif %}
+
     {% if section == 'day' %}
     <form method = "get" class = "actions" style = "align-items: flex-end; gap: 10px;">
         <input type = "hidden" name = "section" value = "day">
@@ -100,7 +172,7 @@
             <label for = "id_end_date">End Date</label>
             <input type = "date" name = "end_date" id = "id_end_date" value = "{{ day_end_date }}">
         </div>        
-        <button class = "btn btn-primary" type = "submit">Load Day Report</button>
+        <button class = "btn btn-primary" type = "submit">Load Transactions Report</button>
     </form>
     {% endif %}    
 </div>
@@ -142,6 +214,7 @@
             <thead>
                 <tr>
                     <th>Invoice #</th>
+                    <th>Invoice Date</th>
                     <th>Dates</th>
                     <th>Number of Workers</th>
                     <th>Total Hours</th>
@@ -153,6 +226,7 @@
                 {% for row in client_invoices %}
                 <tr>
                     <td>#{{ row.invoice.pk }}</td>
+                    <td>{{ row.invoice.date|date:"Y-m-d" }}</td>
                     <td>{{ row.invoice.work_date_range }}</td>
                     <td>{{ row.worker_count }}</td>
                     <td>{{ row.invoice_total_hours }}</td>
@@ -161,7 +235,7 @@
                 </tr>
                 {% empty %}
                 <tr>
-                    <td colspan = "6" class = "muted">No invoices found for this client</td>
+                    <td colspan = "7" class = "muted">No invoices found for this client</td>
                 </tr>
                 {% endfor %}
             </tbody>
@@ -272,7 +346,7 @@
     {% if day_start_date and day_end_date %}
     <div class = "header" style = "margin-bottom: 8px; align-items: flex-start;">
         <div>
-            <h2 class = "title" style = "font-size: 1.05rem;">Day Report: {{ day_start_date }} to {{ day_end_date }}</h2>
+            <h2 class = "title" style = "font-size: 1.05rem;">Transactions Report: {{ day_start_date }} to {{ day_end_date }}</h2>
         </div>        
     </div>
 
@@ -281,7 +355,7 @@
             <thead>
                 <tr>
                     <th>Date</th>
-                    <th>Type #</th>
+                    <th>Transaction</th>
                     <th>Party</th>
                     <th>Remark</th>
                     <th>Receipt (+)</th>
