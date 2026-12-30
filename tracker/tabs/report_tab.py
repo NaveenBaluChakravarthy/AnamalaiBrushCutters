@@ -69,10 +69,16 @@ class ReportTab(BaseTab):
 
                 for invoice in invoices:
                     labor_total, grand_total = self._invoice_totals(invoice)
+                    member_work_items = list(invoice.member_work_items.all())
                     invoice_total_hours = sum(
-                        (item.total_hours for item in invoice.member_work_items.all()),
+                        (item.total_hours for item in member_work_items),
                         Decimal('0.00')
                     )
+                    worker_count = len({
+                        item.worker_id
+                        for item in member_work_items
+                        if item.worker_id
+                    })
 
                     client_totals['total_hours'] += invoice_total_hours
                     client_totals['total_charges'] += grand_total
@@ -82,7 +88,8 @@ class ReportTab(BaseTab):
                         'invoice': invoice,
                         'labor_total': labor_total,
                         'grand_total': grand_total,
-                        'invoice_total_hours': invoice_total_hours.quantize(Decimal('0.01'))
+                        'invoice_total_hours': invoice_total_hours.quantize(Decimal('0.01')),
+                        'worker_count': worker_count
                     })
 
                 client_totals['total_hours'] = client_totals['total_hours'].quantize(Decimal('0.01'))

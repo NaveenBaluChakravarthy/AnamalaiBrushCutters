@@ -142,42 +142,26 @@
             <thead>
                 <tr>
                     <th>Invoice #</th>
-                    <th>Date</th>
-                    <th>Group</th>
+                    <th>Dates</th>
+                    <th>Number of Workers</th>
                     <th>Total Hours</th>
-                    <th>Hourly Rate</th>
-                    <th>Transport</th>
-                    <th>Adjustments</th>
-                    <th>Labor Total</th>
-                    <th>Grand Total</th>
+                    <th>Client Hourly Rate</th>
+                    <th>Total Charges</th>
                 </tr>
             </thead>
             <tbody>
                 {% for row in client_invoices %}
                 <tr>
                     <td>#{{ row.invoice.pk }}</td>
-                    <td>{{ row.invoice.date }}</td>
-                    <td>{{ row.invoice.primary_group.name|default:"-" }}</td>
+                    <td>{{ row.invoice.work_date_range }}</td>
+                    <td>{{ row.worker_count }}</td>
                     <td>{{ row.invoice_total_hours }}</td>
                     <td>{{ row.invoice.client_hourly_rate }}</td>
-                    <td>{{ row.invoice.transport_charges }}</td>
-                    <td>{{ row.invoice.adjustments }}</td>
-                    <td>{{ row.labor_total }}</td>
                     <td>{{ row.grand_total }}</td>
-                </tr>
-                <tr>
-                    <td colspan = "9" style = "background: var(--bg-alt);">
-                        <strong>Members: </strong>
-                        {% for member in row.invoice.member_work_items.all %}
-                        <span style = "margin-left: 8px;"> {{ member.worker.worker_id }} - {{ member.worker.name }} ({{ member.session_one_start }} - {{ member.session_one_end }}, {{ member.session_two_start }} - {{ member.session_two_end }}, client_rate {{ member.hourly_rate }})</span>
-                        {% empty %}
-                        <span class = "muted" style = "margin-left: 8px;">No members</span>
-                        {% endfor %}
-                    </td>
                 </tr>
                 {% empty %}
                 <tr>
-                    <td colspan = "9" class = "muted">No invoices found for this client</td>
+                    <td colspan = "6" class = "muted">No invoices found for this client</td>
                 </tr>
                 {% endfor %}
             </tbody>

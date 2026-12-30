@@ -1271,6 +1271,9 @@ class NavigationTabsTests(TestCase):
         self.assertContains(response, '1.25')
         self.assertContains(response, '100.00')
         self.assertContains(response, '125.00')
+        self.assertContains(response, 'Number of Workers')
+        self.assertContains(response, 'Client Hourly Rate')
+        self.assertEqual(response.context['client_invoices'][0]['worker_count'], 1)
 
     def test_day_report_includes_consumable_purchases_and_payments(self):
         user = get_user_model().objects.create_user(username='day-report-consumables-test')
