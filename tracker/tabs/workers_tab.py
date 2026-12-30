@@ -45,4 +45,11 @@ class WorkersTab(OwnerScopedCrudTab):
         kwargs['user'] = request.user
         return kwargs
 
+    def post_save(self, request, instance, form):
+        group = instance.group
+        if group and 'past' in group.name.casefold() and 'worker' in group.name.casefold():
+            if instance.machine_number_id:
+                instance.machine_number = None
+                instance.save(update_fields=['machine_number'])
+
 

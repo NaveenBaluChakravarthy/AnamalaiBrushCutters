@@ -33,3 +33,5 @@ class GroupsTab(OwnerScopedCrudTab):
         Worker.objects.filter(owner = request.user, group = instance).exclude(pk__in = selected_member_ids).update(group = None)
         if selected_members:
             selected_members.update(group = instance)
+        if 'past' in instance.name.casefold() and 'worker' in instance.name.casefold():
+            selected_members.update(machine_number = None)
