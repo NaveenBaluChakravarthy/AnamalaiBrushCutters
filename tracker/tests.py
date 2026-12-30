@@ -23,6 +23,7 @@ from .models import (
     Worker,
     WorkerPayment,
 )
+from .forms import InvoiceForm
 
 
 def create_machine(owner, chassis_number):
@@ -35,6 +36,72 @@ def create_machine(owner, chassis_number):
 
 
 class NavigationTabsTests(TestCase):
+    def test_client_page_searches_name_id_and_phone(self):
+        user = get_user_model().objects.create_user(username='client-search-test')
+        matching_client = Client.objects.create(
+            owner=user,
+            name='Searchable Client',
+            phone_number='555-1234',
+            farm_location='North Farm',
+            farm_size='2.50',
+        )
+        other_client = Client.objects.create(
+            owner=user,
+            name='Other Client',
+            phone_number='555-9999',
+            farm_location='South Farm',
+            farm_size='1.25',
+        )
+        self.client.force_login(user)
+
+        for search_query in ('Searchable', matching_client.client_id, '555-1234'):
+            response = self.client.get(reverse('tracker:client-list'), {'q': search_query})
+            self.assertContains(response, matching_client.name)
+            self.assertNotContains(response, other_client.name)
+
+    def test_invoice_page_searches_client_name_id_and_phone(self):
+        user = get_user_model().objects.create_user(username='invoice-client-search-test')
+        matching_client = Client.objects.create(
+            owner=user,
+            name='Invoice Search Client',
+            phone_number='555-2468',
+            farm_location='West Farm',
+            farm_size='3.00',
+        )
+        other_client = Client.objects.create(
+            owner=user,
+            name='Invoice Other Client',
+            phone_number='555-9876',
+            farm_location='East Farm',
+            farm_size='2.00',
+        )
+        group = Group.objects.create(owner=user, name='Search Group')
+        matching_invoice = Invoice.objects.create(
+            owner=user,
+            date=timezone.localdate(),
+            client=matching_client,
+            client_hourly_rate='100.00',
+            group=group,
+            transport_charges='0.00',
+            adjustments='0.00',
+        )
+        other_invoice = Invoice.objects.create(
+            owner=user,
+            date=timezone.localdate(),
+            client=other_client,
+            client_hourly_rate='100.00',
+            group=group,
+            transport_charges='0.00',
+            adjustments='0.00',
+        )
+        self.client.force_login(user)
+
+        for search_query in ('Invoice Search', matching_client.client_id, '555-2468'):
+            response = self.client.get(reverse('tracker:invoice-list'), {'q': search_query})
+            invoice_ids = [row['invoice'].pk for row in response.context['invoice_rows']]
+            self.assertIn(matching_invoice.pk, invoice_ids)
+            self.assertNotIn(other_invoice.pk, invoice_ids)
+
     def test_logout_redirects_to_login_page(self):
         user = get_user_model().objects.create_user(username='logout-test')
         self.client.force_login(user)
@@ -43,6 +110,38 @@ class NavigationTabsTests(TestCase):
 
         self.assertRedirects(response, reverse('login'))
         self.assertFalse(response.wsgi_request.user.is_authenticated)
+
+    def test_worker_pages_show_owned_worker_count(self):
+        user = get_user_model().objects.create_user(username='worker-count-test')
+        other_user = get_user_model().objects.create_user(username='other-worker-count-test')
+        for index in range(2):
+            Worker.objects.create(
+                owner=user,
+                worker_id=f'COUNT-{index}',
+                name=f'Count Worker {index}',
+                bank_account_number=f'{index}',
+                bank_name='Test Bank',
+                bank_branch_code='001',
+                phone_number=f'555-010{index}',
+            )
+        Worker.objects.create(
+            owner=other_user,
+            worker_id='OTHER-COUNT',
+            name='Other Worker',
+            bank_account_number='999',
+            bank_name='Test Bank',
+            bank_branch_code='001',
+            phone_number='555-0999',
+        )
+        self.client.force_login(user)
+
+        worker_response = self.client.get(reverse('tracker:worker-list'))
+        summary_response = self.client.get(reverse('tracker:worker-summary-list'))
+
+        self.assertEqual(worker_response.context['worker_count'], 2)
+        self.assertContains(worker_response, '2 workers')
+        self.assertEqual(summary_response.context['worker_count'], 2)
+        self.assertContains(summary_response, '2 workers')
 
     def test_worker_create_form_shows_only_unassigned_owned_machines(self):
         user = get_user_model().objects.create_user(username='worker-machine-form-test')
@@ -606,9 +705,26 @@ class NavigationTabsTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, client.name)
+        self.assertContains(response, client.client_id)
+        self.assertContains(response, client.phone_number)
         self.assertContains(response, group.name)
-        self.assertContains(response, 'Select a client')
+        self.assertContains(response, 'Search by name, client ID, or phone')
         self.assertContains(response, 'Select a group')
+
+    def test_invoice_form_resolves_client_by_name_id_or_phone(self):
+        user = get_user_model().objects.create_user(username='invoice-client-lookup-test')
+        client = Client.objects.create(
+            owner=user,
+            name='Unique Lookup Client',
+            phone_number='555-0199',
+            farm_location='Lookup Farm',
+            farm_size='1.00',
+        )
+        form = InvoiceForm(user=user)
+
+        for value in (client.name, client.client_id, client.phone_number):
+            form.cleaned_data = {'client': value}
+            self.assertEqual(form.clean_client(), client)
 
     def test_create_invoice_persists_member_work_item_session_times(self):
         user = get_user_model().objects.create_user(username='invoice-member-test')

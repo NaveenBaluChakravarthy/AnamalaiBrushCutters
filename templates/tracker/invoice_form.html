@@ -36,7 +36,7 @@
 
         <datalist id="invoice-client-options">
             {% for client in client_options %}
-            <option value="{{ client.client_id }} - {{ client.name }}"></option>
+            <option value="{{ client.name }}">{{ client.client_id }} - {{ client.name }} - {{ client.phone_number }}</option>
             {% endfor %}
         </datalist>
 

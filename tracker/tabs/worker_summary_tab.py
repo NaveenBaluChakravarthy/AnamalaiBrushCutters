@@ -63,7 +63,8 @@ class WorkerSummaryTab(BaseTab):
                       'tracker/worker_summary_list.html', 
                        {
                         'worker_rows': self._build_worker_rows(request),
-                        'search_query': request.GET.get('q', '').strip()
+                         'search_query': request.GET.get('q', '').strip(),
+                         'worker_count': Worker.objects.filter(owner=request.user).count()
                         }
                       )
         

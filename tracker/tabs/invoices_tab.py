@@ -4,6 +4,7 @@ import re
 
 from django.http import JsonResponse
 from django.db import transaction
+from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from ..forms import ClientPaymentForm, InvoiceForm, InvoiceDateFormSet
 from ..models import ClientPayment, Group, Invoice, InvoiceDate, InvoiceMemberWorkItem, Worker
@@ -26,12 +27,20 @@ class InvoicesTab(OwnerScopedCrudTab):
     update_title = 'Update Invoice'
 
     def get_queryset(self, request):
-        return (
+        queryset = (
             super()
             .get_queryset(request)
             .select_related('client', 'group')
             .prefetch_related('member_work_items__worker', 'client_payments')
         )
+        search_query = request.GET.get('q', '').strip()
+        if search_query:
+            queryset = queryset.filter(
+                Q(client__name__icontains=search_query)
+                | Q(client__client_id__icontains=search_query)
+                | Q(client__phone_number__icontains=search_query)
+            )
+        return queryset
 
 
     def _invoice_labor_and_grand_total(self, invoice):
@@ -60,6 +69,7 @@ class InvoicesTab(OwnerScopedCrudTab):
             })
         return {
             'invoice_rows': invoice_rows,
+            'search_query': request.GET.get('q', '').strip(),
         }
 
     def get_form_kwargs(self, request, instance = None):

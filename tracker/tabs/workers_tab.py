@@ -37,6 +37,7 @@ class WorkersTab(OwnerScopedCrudTab):
     def get_list_context(self, request):
         context = super().get_list_context(request)
         context['search_query'] = request.GET.get('q', '').strip()
+        context['worker_count'] = Worker.objects.filter(owner=request.user).count()
         return context
 
     def get_form_kwargs(self, request, instance = None):

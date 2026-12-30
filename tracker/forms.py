@@ -223,7 +223,7 @@ class InvoiceForm(forms.ModelForm):
         widget = forms.TextInput(attrs = {
             'list': 'invoice-client-options',
             'autocomplete': 'off',
-            'placeholder': 'Select a client or type a name',
+            'placeholder': 'Search by name, client ID, or phone',
         }))
     def __init__(self, *args, user = None, **kwargs):
         super().__init__(*args, **kwargs)
@@ -247,12 +247,14 @@ class InvoiceForm(forms.ModelForm):
         clients = getattr(self.fields['client'], 'queryset', Client.objects.none())
         client = None
 
-        if value.isdigit():
-            client = clients.filter(pk = int(value)).first()
         if client is None:
             client = clients.filter(client_id__iexact = value).first()
         if client is None:
             exact_matches = list(clients.filter(name__iexact = value))
+            if len(exact_matches) == 1:
+                client = exact_matches[0]
+        if client is None:
+            exact_matches = list(clients.filter(phone_number__iexact = value))
             if len(exact_matches) == 1:
                 client = exact_matches[0]
         if client is None:
@@ -262,9 +264,23 @@ class InvoiceForm(forms.ModelForm):
             ]
             if len(label_matches) == 1:
                 client = label_matches[0]
+        if client is None and value.isdigit():
+            client = clients.filter(pk = int(value)).first()
+        if client is None:
+            partial_matches = list(
+                clients.filter(
+                    Q(name__icontains=value)
+                    | Q(client_id__icontains=value)
+                    | Q(phone_number__icontains=value)
+                )[:2]
+            )
+            if len(partial_matches) == 1:
+                client = partial_matches[0]
 
         if client is None:
-            raise forms.ValidationError('Enter a client name or client ID from the dropdown.')
+            raise forms.ValidationError(
+                'Enter a client name, client ID, or phone number from the dropdown.'
+            )
         return client
 
     class Meta:
