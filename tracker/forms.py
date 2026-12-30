@@ -35,8 +35,6 @@ class WorkerForm(forms.ModelForm):
 
         self.fields['machine_number'].queryset = machines
         self.fields['machine_number'].empty_label = 'Select a machine'
-        if not self.instance or not self.instance.pk or not self.instance.machine_number:
-            self.fields.pop('release_machine')
 
         groups = Group.objects.none()
         if user and user.is_authenticated:
