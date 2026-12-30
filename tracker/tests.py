@@ -355,6 +355,32 @@ class NavigationTabsTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
 
+    def test_machine_page_searches_make_model_and_number(self):
+        user = get_user_model().objects.create_user(username='machine-search-test')
+        matching_machine = Machine.objects.create(
+            owner=user,
+            make='Unique Search Make',
+            model='Search Model',
+            chassis_number='CHASSIS-SEARCH-001',
+        )
+        other_machine = Machine.objects.create(
+            owner=user,
+            make='Other Make',
+            model='Other Model',
+            chassis_number='CHASSIS-OTHER-999',
+        )
+        self.client.force_login(user)
+
+        for search_query in (
+            'Unique Search',
+            'Search Model',
+            matching_machine.machine_id,
+            'CHASSIS-SEARCH',
+        ):
+            response = self.client.get(reverse('tracker:machine-list'), {'q': search_query})
+            self.assertContains(response, matching_machine.make)
+            self.assertNotContains(response, other_machine.make)
+
     def test_authenticated_report_page_renders(self):
         user = get_user_model().objects.create_user(username='report-test')
         self.client.force_login(user)
@@ -487,11 +513,18 @@ class NavigationTabsTests(TestCase):
         self.assertContains(response, start_date.isoformat())
         self.assertContains(response, 'Range Report Client')
         self.assertContains(response, '100.00')
+        self.assertContains(response, 'Range Report Group')
+        self.assertContains(response, '1.25')
+        self.assertContains(response, '25.00')
         self.assertContains(response, '150.00')
         self.assertNotContains(response, 'Outside Range Client')
         self.assertEqual(response.context['invoice_totals']['invoice_count'], 1)
+        self.assertEqual(response.context['invoice_totals']['total_hours'], Decimal('1.25'))
+        self.assertEqual(response.context['invoice_totals']['total_transport_charges'], Decimal('25.00'))
         self.assertEqual(response.context['invoice_totals']['total_charges'], Decimal('150.00'))
         self.assertEqual(response.context['invoice_rows'][0]['worker_count'], 1)
+        self.assertEqual(response.context['invoice_rows'][0]['group_name'], 'Range Report Group')
+        self.assertEqual(response.context['invoice_rows'][0]['total_hours'], Decimal('1.25'))
         self.assertNotIn(outside_invoice, [row['invoice'] for row in response.context['invoice_rows']])
 
     def test_authenticated_invoice_list_renders(self):

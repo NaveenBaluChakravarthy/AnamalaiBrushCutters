@@ -60,6 +60,8 @@ class ReportTab(BaseTab):
 
         invoice_totals = {
             'invoice_count': 0,
+            'total_hours': Decimal('0.00'),
+            'total_transport_charges': Decimal('0.00'),
             'total_charges': Decimal('0.00')
         }
 
@@ -130,19 +132,31 @@ class ReportTab(BaseTab):
 
                 for invoice in invoices:
                     _, grand_total = self._invoice_totals(invoice)
+                    member_work_items = list(invoice.member_work_items.all())
                     worker_count = len({
                         item.worker_id
-                        for item in invoice.member_work_items.all()
+                        for item in member_work_items
                         if item.worker_id
                     })
+                    total_hours = sum(
+                        (item.total_hours for item in member_work_items),
+                        Decimal('0.00')
+                    ).quantize(Decimal('0.01'))
                     invoice_rows.append({
                         'invoice': invoice,
                         'worker_count': worker_count,
+                        'group_name': invoice.primary_group.name if invoice.primary_group else '-',
+                        'total_hours': total_hours,
+                        'transport_charges': invoice.transport_charges,
                         'grand_total': grand_total,
                     })
+                    invoice_totals['total_hours'] += total_hours
+                    invoice_totals['total_transport_charges'] += invoice.transport_charges
                     invoice_totals['total_charges'] += grand_total
 
                 invoice_totals['invoice_count'] = len(invoice_rows)
+                invoice_totals['total_hours'] = invoice_totals['total_hours'].quantize(Decimal('0.01'))
+                invoice_totals['total_transport_charges'] = invoice_totals['total_transport_charges'].quantize(Decimal('0.01'))
                 invoice_totals['total_charges'] = invoice_totals['total_charges'].quantize(Decimal('0.01'))
 
         elif section == 'worker':
