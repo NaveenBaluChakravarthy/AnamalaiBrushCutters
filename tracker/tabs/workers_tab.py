@@ -56,7 +56,12 @@ class WorkersTab(OwnerScopedCrudTab):
             )
         context['workers'] = workers
         context['search_query'] = request.GET.get('q', '').strip()
-        context['worker_count'] = Worker.objects.filter(owner=request.user).count()
+        owned_workers = Worker.objects.filter(owner=request.user).select_related('group')
+        suspended_count = sum(1 for worker in owned_workers if self._is_past_worker(worker))
+        active_count = owned_workers.count() - suspended_count
+        context['worker_count'] = owned_workers.count()
+        context['active_worker_count'] = active_count
+        context['suspended_worker_count'] = suspended_count
         return context
 
     @staticmethod

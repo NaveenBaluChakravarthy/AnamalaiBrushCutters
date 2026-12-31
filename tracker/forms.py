@@ -78,6 +78,12 @@ class WorkerForm(forms.ModelForm):
             'machine_number',
             'photo',
         ]
+        widgets = {
+            'photo': forms.ClearableFileInput(attrs={
+                'accept': 'image/*',
+                'capture': 'environment',
+            }),
+        }
 
 
 class ClientForm(forms.ModelForm):

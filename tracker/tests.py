@@ -114,6 +114,7 @@ class NavigationTabsTests(TestCase):
     def test_worker_pages_show_owned_worker_count(self):
         user = get_user_model().objects.create_user(username='worker-count-test')
         other_user = get_user_model().objects.create_user(username='other-worker-count-test')
+        past_group = Group.objects.create(owner=user, name='Past Workers')
         for index in range(2):
             Worker.objects.create(
                 owner=user,
@@ -124,6 +125,9 @@ class NavigationTabsTests(TestCase):
                 bank_branch_code='001',
                 phone_number=f'555-010{index}',
             )
+        suspended_worker = Worker.objects.filter(owner=user).first()
+        suspended_worker.group = past_group
+        suspended_worker.save(update_fields=['group'])
         Worker.objects.create(
             owner=other_user,
             worker_id='OTHER-COUNT',
@@ -139,9 +143,25 @@ class NavigationTabsTests(TestCase):
         summary_response = self.client.get(reverse('tracker:worker-summary-list'))
 
         self.assertEqual(worker_response.context['worker_count'], 2)
+        self.assertEqual(worker_response.context['active_worker_count'], 1)
+        self.assertEqual(worker_response.context['suspended_worker_count'], 1)
         self.assertContains(worker_response, '2 workers')
+        self.assertContains(worker_response, '1 active, 1 suspended')
         self.assertEqual(summary_response.context['worker_count'], 2)
+        self.assertEqual(summary_response.context['active_worker_count'], 1)
+        self.assertEqual(summary_response.context['suspended_worker_count'], 1)
         self.assertContains(summary_response, '2 workers')
+        self.assertContains(summary_response, '1 active, 1 suspended')
+
+    def test_worker_photo_field_supports_mobile_camera_capture(self):
+        user = get_user_model().objects.create_user(username='worker-photo-test')
+        self.client.force_login(user)
+
+        response = self.client.get(reverse('tracker:worker-create'))
+
+        photo_field = response.context['form'].fields['photo']
+        self.assertEqual(photo_field.widget.attrs.get('accept'), 'image/*')
+        self.assertEqual(photo_field.widget.attrs.get('capture'), 'environment')
 
     def test_worker_aadhaar_is_saved_and_listed(self):
         user = get_user_model().objects.create_user(username='worker-aadhaar-test')

@@ -5,7 +5,7 @@
 
 <div class = "header">
     <div>
-        <h1 class = "title">Workers (Total : {{ worker_count }})</h1>
+        <h1 class = "title">Workers ({{ worker_count }} workers: {{ active_worker_count }} active, {{ suspended_worker_count }} suspended)</h1>
     </div>
     <a class = "btn" href = "{% url 'tracker:worker-create' %}">Add Worker</a>
 </div>
