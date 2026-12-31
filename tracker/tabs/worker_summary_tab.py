@@ -76,12 +76,19 @@ class WorkerSummaryTab(BaseTab):
 
 
     def list(self, request):
+        owned_workers = list(
+            Worker.objects.filter(owner=request.user).select_related('group')
+        )
+        suspended_count = sum(1 for worker in owned_workers if self._is_past_worker(worker))
+        active_count = len(owned_workers) - suspended_count
         return render(request, 
                       'tracker/worker_summary_list.html', 
                        {
                         'worker_rows': self._build_worker_rows(request),
                          'search_query': request.GET.get('q', '').strip(),
-                         'worker_count': Worker.objects.filter(owner=request.user).count()
+                         'worker_count': len(owned_workers),
+                         'active_worker_count': active_count,
+                         'suspended_worker_count': suspended_count,
                         }
                       )
         
