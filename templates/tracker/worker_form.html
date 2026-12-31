@@ -31,16 +31,14 @@
             <a class = "btn" href = "{% url 'tracker:worker-list' %}">Cancel</a>
         </div>
     </form>
+    {% if form.instance.pk and not form.is_past_worker %}
+    <form method = "post"
+          action = "{% url 'tracker:worker-suspend' form.instance.pk %}"
+          style = "margin-top: 12px;"
+          onsubmit = "return window.confirm('Suspend this worker and move them to the Past Workers group?');">
+        {% csrf_token %}
+        <button class = "btn btn-danger" type = "submit">Suspend Worker</button>
+    </form>
+    {% endif %}
 </div>
-<script>
-    const suspendCheckbox = document.querySelector('[name="suspend_worker"], [name="suspend"], [name="is_suspended"]');
-    const saveWorkerButton = document.getElementById('save-worker');
-    if (suspendCheckbox && saveWorkerButton) {
-        saveWorkerButton.addEventListener('click', function (event) {
-            if (suspendCheckbox.checked && !window.confirm('Suspend this worker and move them to the Past Workers group?')) {
-                event.preventDefault();
-            }
-        });
-    }
-</script>
 {% endblock %}

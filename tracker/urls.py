@@ -9,6 +9,7 @@ urlpatterns = [
     path('workers/', views.workers_tab.as_view('list'), name = 'worker-list'),
     path('workers/new/', views.workers_tab.as_view('create'), name = 'worker-create'),
     path('workers/<int:pk>/edit/', views.workers_tab.as_view('update'), name = 'worker-update'),
+    path('workers/<int:pk>/suspend/', views.workers_tab.as_view('suspend'), name = 'worker-suspend'),
 
     path('worker_summary/', views.worker_summary_tab.as_view('list'), name = 'worker-summary-list'),
     path('worker_summary/<int:pk>/payment/', views.worker_summary_tab.as_view('payment'), name = 'worker-summary-payment'),

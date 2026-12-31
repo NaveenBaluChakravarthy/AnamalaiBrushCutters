@@ -60,6 +60,15 @@
                     <td> {{ worker.bank_account_number }}</td>
                     <td>
                         <a class = "btn btn-compact" href = "{% url 'tracker:worker-update' worker.pk %}">Edit</a>
+                        {% if not worker.is_past_worker %}
+                        <form method = "post"
+                              action = "{% url 'tracker:worker-suspend' worker.pk %}"
+                              style = "display: inline;"
+                              onsubmit = "return window.confirm('Suspend this worker and move them to the Past Workers group?');">
+                            {% csrf_token %}
+                            <button class = "btn btn-compact btn-danger" type = "submit">Suspend Worker</button>
+                        </form>
+                        {% endif %}
                     </td>
                 </tr>
                 {% empty %}

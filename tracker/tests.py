@@ -301,6 +301,58 @@ class NavigationTabsTests(TestCase):
         self.assertRedirects(payment_response, reverse('tracker:worker-summary-list'))
         self.assertFalse(WorkerPayment.objects.filter(worker=worker).exists())
 
+    def test_worker_cannot_be_suspended_with_outstanding_balance(self):
+        user = get_user_model().objects.create_user(username='worker-suspend-blocked-test')
+        machine = create_machine(user, 'M-SUSPEND-BLOCKED')
+        worker = Worker.objects.create(
+            owner=user,
+            worker_id='WRK-SUSPEND-BLOCKED',
+            name='Blocked Suspend Worker',
+            bank_account_number='123',
+            bank_name='Test Bank',
+            bank_branch_code='001',
+            phone_number='555-0197',
+            machine_number=machine,
+        )
+        WorkerPayment.objects.create(
+            owner=user,
+            worker=worker,
+            payment_date=timezone.localdate(),
+            amount='10.00',
+            remark='Outstanding balance',
+        )
+        self.client.force_login(user)
+
+        list_response = self.client.get(reverse('tracker:worker-list'))
+        self.assertContains(list_response, 'Suspend Worker')
+        self.assertNotContains(list_response, 'name="suspend_worker"')
+
+        response = self.client.post(reverse('tracker:worker-suspend', args=[worker.pk]))
+
+        self.assertRedirects(response, reverse('tracker:worker-list'))
+        worker.refresh_from_db()
+        machine.refresh_from_db()
+        self.assertNotIn('past', (worker.group.name if worker.group else '').casefold())
+        self.assertEqual(worker.machine_number, machine)
+
+    def test_worker_update_uses_suspend_button_not_checkbox(self):
+        user = get_user_model().objects.create_user(username='worker-suspend-button-test')
+        worker = Worker.objects.create(
+            owner=user,
+            worker_id='WRK-SUSPEND-BUTTON',
+            name='Suspend Button Worker',
+            bank_account_number='123',
+            bank_name='Test Bank',
+            bank_branch_code='001',
+            phone_number='555-0196',
+        )
+        self.client.force_login(user)
+
+        response = self.client.get(reverse('tracker:worker-update', args=[worker.pk]))
+
+        self.assertContains(response, 'Suspend Worker')
+        self.assertNotContains(response, 'name="suspend_worker"')
+
     def test_worker_can_be_created_without_a_machine(self):
         user = get_user_model().objects.create_user(username='worker-without-machine-test')
         self.client.force_login(user)
