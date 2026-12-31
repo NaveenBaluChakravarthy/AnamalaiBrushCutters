@@ -1,8 +1,10 @@
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
+from django.contrib import messages
+from decimal import Decimal
 
 from ..forms import WorkerForm
-from ..models import Worker
+from ..models import Worker, Group
 from .base import OwnerScopedCrudTab, TabDefinition
 
 
@@ -56,6 +58,45 @@ class WorkersTab(OwnerScopedCrudTab):
         return kwargs
 
     def post_save(self, request, instance, form):
+        suspend_worker = form.cleaned_data.get('suspend_worker', False)
+        if suspend_worker:
+            total_earnings = sum(
+                (item.worker_earnings for item in instance.invoice_work_items.all()),
+                Decimal('0.00')
+            )
+            total_payments = sum(
+                (payment.amount for payment in instance.payments.all()),
+                Decimal('0.00')
+            )
+            balance = (total_earnings - total_payments).quantize(Decimal('0.01'))
+            if balance != Decimal('0.00'):
+                form.add_error(
+                    'suspend_worker',
+                    f'Cannot suspend worker. Outstanding balance must be zero (current balance: {balance}).'
+                )
+                return None
+
+            past_group = (
+                Group.objects.filter(owner=request.user)
+                .filter(name__iexact='Past Workers')
+                .first()
+            )
+            if past_group is None:
+                past_group = next(
+                    (
+                        group for group in Group.objects.filter(owner=request.user)
+                        if 'past' in group.name.casefold() and 'worker' in group.name.casefold()
+                    ),
+                    None
+                )
+            if past_group is None:
+                past_group = Group.objects.create(owner=request.user, name='Past Workers')
+
+            instance.group = past_group
+            instance.machine_number = None
+            instance.save(update_fields=['group', 'machine_number'])
+            messages.success(request, f'{instance.name} has been suspended and moved to Past Workers.')
+
         group = instance.group
         if group and 'past' in group.name.casefold() and 'worker' in group.name.casefold():
             if instance.machine_number_id:

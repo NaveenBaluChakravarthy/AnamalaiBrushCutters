@@ -254,6 +254,53 @@ class NavigationTabsTests(TestCase):
         machine.refresh_from_db()
         self.assertFalse(hasattr(machine, 'worker'))
 
+    def test_worker_can_be_suspended_with_zero_balance(self):
+        user = get_user_model().objects.create_user(username='worker-suspend-test')
+        machine = create_machine(user, 'M-SUSPEND')
+        worker = Worker.objects.create(
+            owner=user,
+            worker_id='WRK-SUSPEND',
+            name='Suspend Worker',
+            bank_account_number='123',
+            bank_name='Test Bank',
+            bank_branch_code='001',
+            phone_number='555-0198',
+            machine_number=machine,
+        )
+        self.client.force_login(user)
+
+        response = self.client.post(reverse('tracker:worker-update', args=[worker.pk]), {
+            'worker_id': worker.worker_id,
+            'name': worker.name,
+            'bank_account_number': worker.bank_account_number,
+            'bank_name': worker.bank_name,
+            'bank_branch_code': worker.bank_branch_code,
+            'phone_number': worker.phone_number,
+            'suspend_worker': 'on',
+        })
+
+        self.assertEqual(response.status_code, 302)
+        worker.refresh_from_db()
+        machine.refresh_from_db()
+        self.assertIn('past', worker.group.name.casefold())
+        self.assertIn('worker', worker.group.name.casefold())
+        self.assertIsNone(worker.machine_number)
+        self.assertFalse(hasattr(machine, 'worker'))
+
+        list_response = self.client.get(reverse('tracker:worker-summary-list'))
+        self.assertContains(list_response, 'Past Workers')
+        self.assertContains(list_response, 'disabled')
+        payment_response = self.client.post(
+            reverse('tracker:worker-summary-payment', args=[worker.pk]),
+            {
+                'payment_date': timezone.localdate().isoformat(),
+                'amount': '10.00',
+                'remark': 'Should be blocked',
+            },
+        )
+        self.assertRedirects(payment_response, reverse('tracker:worker-summary-list'))
+        self.assertFalse(WorkerPayment.objects.filter(worker=worker).exists())
+
     def test_worker_can_be_created_without_a_machine(self):
         user = get_user_model().objects.create_user(username='worker-without-machine-test')
         self.client.force_login(user)

@@ -17,6 +17,9 @@
         <div class = "field">
             <label for = "{{ field.id_for_label }}"> {{ field.label}} </label>
             {{ field }}
+            {% if field.help_text %}
+            <div class = "muted" style = "font-size: 0.84rem; margin-top: 3px;">{{ field.help_text }}</div>
+            {% endif %}
             {% if field.errors %}
             <div style = "color: var(--danger); margin-top: 2px; font-size: 0.84rem;">{{ field.errors|striptags }}</div>
             {% endif %}
@@ -24,9 +27,20 @@
         {% endfor %}
 
         <div class = "actions" style = "margin-top: 10px">
-            <button class = "btn btn-primary" type = "submit">Save Worker</button>
+            <button class = "btn btn-primary" type = "submit" id = "save-worker">Save Worker</button>
             <a class = "btn" href = "{% url 'tracker:worker-list' %}">Cancel</a>
         </div>
     </form>
 </div>
+<script>
+    const suspendCheckbox = document.querySelector('[name="suspend_worker"], [name="suspend"], [name="is_suspended"]');
+    const saveWorkerButton = document.getElementById('save-worker');
+    if (suspendCheckbox && saveWorkerButton) {
+        saveWorkerButton.addEventListener('click', function (event) {
+            if (suspendCheckbox.checked && !window.confirm('Suspend this worker and move them to the Past Workers group?')) {
+                event.preventDefault();
+            }
+        });
+    }
+</script>
 {% endblock %}

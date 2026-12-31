@@ -2,6 +2,7 @@ from django import forms
 from django.forms import inlineformset_factory
 from django.utils import timezone
 from django.db.models import Q
+from decimal import Decimal
 from .models import (Client, ClientPayment, Consumable, ConsumableCategory, ConsumablePayment, Group, 
             Invoice, InvoiceDate, Machine, QueueEntry, Worker, WorkerPayment)
 
@@ -14,6 +15,11 @@ class MachineChoiceField(forms.ModelChoiceField):
 class WorkerForm(forms.ModelForm):
     machine_number = MachineChoiceField(queryset = Machine.objects.none(), required = False)
     hourly_wage = forms.DecimalField(max_digits = 10, decimal_places = 2, required = False)
+    suspend_worker = forms.BooleanField(
+        required = False,
+        label = 'Suspend Worker',
+        help_text = 'Move this worker to the Past Workers group after the outstanding balance is cleared.'
+    )
     worker_id = forms.CharField(
         max_length = 20,
         required = True,
@@ -45,6 +51,21 @@ class WorkerForm(forms.ModelForm):
         self.fields['group'].label = 'Group Name'
         self.fields['group'].empty_label = 'Select a group'
 
+        if not self.instance or not self.instance.pk:
+            self.fields.pop('suspend_worker')
+
+        if self.instance and self.instance.pk:
+            suspend_group = next(
+                (
+                    group for group in groups
+                    if 'past' in group.name.casefold() and 'worker' in group.name.casefold()
+                ),
+                None
+            )
+            if suspend_group and self.instance.group_id == suspend_group.pk:
+                self.fields['suspend_worker'].initial = True
+                self.fields['suspend_worker'].help_text = 'This worker is already in the Past Workers group.'
+
     def clean_worker_id(self):
         worker_id = self.cleaned_data['worker_id'].strip()
         if not worker_id:
@@ -55,6 +76,29 @@ class WorkerForm(forms.ModelForm):
         if workers.exists():
             raise forms.ValidationError('A worker with this ID already exists.')
         return worker_id
+
+    def clean_suspend_worker(self):
+        suspend = self.cleaned_data.get('suspend_worker', False)
+        if not suspend:
+            suspend = any(
+                key in self.data
+                for key in ('suspend', 'is_suspended')
+            )
+        if suspend and self.instance and self.instance.pk:
+            total_earnings = sum(
+                (item.worker_earnings for item in self.instance.invoice_work_items.all()),
+                Decimal('0.00')
+            )
+            total_payments = sum(
+                (payment.amount for payment in self.instance.payments.all()),
+                Decimal('0.00')
+            )
+            balance = (total_earnings - total_payments).quantize(Decimal('0.01'))
+            if balance != Decimal('0.00'):
+                raise forms.ValidationError(
+                    f'Cannot suspend worker. Outstanding balance must be zero (current balance: {balance}).'
+                )
+        return suspend
 
     class Meta:
         model = Worker
@@ -68,7 +112,8 @@ class WorkerForm(forms.ModelForm):
             'phone_number',
             'group',
             'machine_number',
-            'photo'
+            'photo',
+            'suspend_worker'
         ]
 
 

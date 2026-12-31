@@ -14,6 +14,14 @@ class WorkerSummaryTab(BaseTab):
         active_route_names = ('worker-summary-list', 'worker-summary-payment')
     )
 
+    @staticmethod
+    def _is_past_worker(worker):
+        return bool(
+            worker.group
+            and 'past' in worker.group.name.casefold()
+            and 'worker' in worker.group.name.casefold()
+        )
+
     def get_queryset(self, request):
         queryset = (
             Worker.objects.filter(owner = request.user)
@@ -52,7 +60,8 @@ class WorkerSummaryTab(BaseTab):
                 'worker': worker,
                 'total_earnings': total_earnings.quantize(Decimal('0.01')),
                 'total_payments': total_payments.quantize(Decimal('0.01')),
-                'net_balance': net_balance.quantize(Decimal('0.01'))
+                'net_balance': net_balance.quantize(Decimal('0.01')),
+                'is_past_worker': self._is_past_worker(worker),
                 }
             )
         return sorted(
@@ -81,6 +90,8 @@ class WorkerSummaryTab(BaseTab):
         worker = get_object_or_404(
             Worker.objects.filter(owner = request.user).select_related('group'), 
             pk = pk)
+        if self._is_past_worker(worker):
+            return redirect(self.definition.route_name)
         form = WorkerPaymentForm(data = request.POST or None)
 
         if request.method == 'POST' and form.is_valid():
