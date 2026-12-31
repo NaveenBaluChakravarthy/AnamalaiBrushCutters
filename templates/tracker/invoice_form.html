@@ -40,6 +40,16 @@
             {% endfor %}
         </datalist>
 
+        <div class="card" id="worker-charges-box" style="margin: 0 0 10px; background: var(--bg-alt); border-color: var(--border);">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:12px;">
+                <div>
+                    <h2 class="title" style="font-size: 1rem; margin: 0;">Grand Total</h2>
+                    <p class="muted" style="margin: 2px 0 0;">Worker charges + transport + adjustments</p>
+                </div>
+                <strong id="worker-charges-total" style="font-size:1.25rem;">{{ invoice_grand_total|floatformat:2 }}</strong>
+            </div>
+        </div>
+        
         <div class="card" style="margin: 0 0 10px; background: var(--bg-alt); border-color: var(--border);">
             <div class="header" style="margin-bottom: 8px;">
                 <div>
@@ -75,7 +85,6 @@
             <button type="button" id="add-invoice-date" class="btn btn-compact" style="margin-top: 8px;">Add another date</button>
         </div>
 
-
         <div class = "actions" style = "margin-top: 10px">
             <button class = "btn btn-primary" type = "submit"> {% if 'Update' in page_title %}Save Invoice{% else %} Create Invoice {% endif %} </button>
             <a class = "btn" href = "{% url 'tracker:invoice-list' %}">Cancel</a>
@@ -92,6 +101,41 @@
 
     function field(row, suffix) {
         return row.querySelector(`[name="invoice_dates-${row.dataset.dateIndex}-${suffix}"]`);
+    }
+
+    function updateWorkerChargesTotal() {
+        const rateInput = document.querySelector('[name="client_hourly_rate"]');
+        const transportInput = document.querySelector('[name="transport_charges"]');
+        const adjustmentsInput = document.querySelector('[name="adjustments"]');
+        const rateCents = Math.round((Number.parseFloat(rateInput ? rateInput.value : '0') || 0) * 100);
+        let totalCents = 0;
+
+        document.querySelectorAll('[data-member-row]').forEach(memberRow => {
+            const timeInputs = memberRow.querySelectorAll('input[type="time"]');
+            for (let index = 0; index < timeInputs.length; index += 2) {
+                const start = timeInputs[index].value;
+                const end = timeInputs[index + 1].value;
+                if (!start || !end) continue;
+
+                const startParts = start.split(':').map(Number);
+                const endParts = end.split(':').map(Number);
+                const startMinutes = startParts[0] * 60 + startParts[1];
+                const endMinutes = endParts[0] * 60 + endParts[1];
+                if (endMinutes <= startMinutes) continue;
+
+                const sessionMinutes = endMinutes - startMinutes;
+                totalCents += Math.round((sessionMinutes / 60) * rateCents);
+            }
+        });
+
+        const transportCents = Math.round((Number.parseFloat(transportInput ? transportInput.value : '0') || 0) * 100);
+        const adjustmentCents = Math.round((Number.parseFloat(adjustmentsInput ? adjustmentsInput.value : '0') || 0) * 100);
+        totalCents += transportCents + adjustmentCents;
+
+        const total = document.getElementById('worker-charges-total');
+        if (total) {
+            total.textContent = (totalCents / 100).toFixed(2);
+        }
     }
 
     function completeSession(startInput, endInput) {
@@ -126,6 +170,10 @@
             existing ? existing.session_two_end : (e2 ? e2.value : ''),
         ];
         memberRow.querySelectorAll('input[type=time]').forEach((input, i) => input.value = times[i]);
+        memberRow.querySelectorAll('input[type=time]').forEach(input => {
+            input.addEventListener('input', updateWorkerChargesTotal);
+            input.addEventListener('change', updateWorkerChargesTotal);
+        });
         memberRow.querySelector('button').addEventListener('click', () => {
             if (!window.confirm('Remove this worker from the invoice?')) {
                 return;
@@ -133,6 +181,7 @@
             memberRow.remove();
             updateWorkerSerials(row);
             updateEmptyState(row);
+            updateWorkerChargesTotal();
         });
         return memberRow;
     }
@@ -171,6 +220,7 @@
         });
         updateWorkerSerials(row);
         updateEmptyState(row);
+        updateWorkerChargesTotal();
     }
 
     function bindRow(row) {
@@ -261,6 +311,7 @@
             existingRowsByDate.splice(index, 1);
             row.remove();
             reindexDateRows();
+            updateWorkerChargesTotal();
         } catch (error) {
             button.disabled = false;
             window.alert(error.message || 'Could not remove the work date. Please try again.');
@@ -268,6 +319,19 @@
     }
 
     document.querySelectorAll('.invoice-date-row').forEach(bindRow);
+    const hourlyRateInput = document.querySelector('[name="client_hourly_rate"]');
+    if (hourlyRateInput) {
+        hourlyRateInput.addEventListener('input', updateWorkerChargesTotal);
+        hourlyRateInput.addEventListener('change', updateWorkerChargesTotal);
+    }
+    ['transport_charges', 'adjustments'].forEach(fieldName => {
+        const input = document.querySelector(`[name="${fieldName}"]`);
+        if (input) {
+            input.addEventListener('input', updateWorkerChargesTotal);
+            input.addEventListener('change', updateWorkerChargesTotal);
+        }
+    });
+    updateWorkerChargesTotal();
 
     document.getElementById('add-invoice-date').addEventListener('click', function () {
         const rows = document.querySelectorAll('.invoice-date-row');

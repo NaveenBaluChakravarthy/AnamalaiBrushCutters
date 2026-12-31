@@ -932,6 +932,9 @@ class NavigationTabsTests(TestCase):
         self.assertContains(response, group.name)
         self.assertContains(response, 'Search by name, client ID, or phone')
         self.assertContains(response, 'Select a group')
+        self.assertContains(response, 'Grand Total')
+        self.assertContains(response, 'Worker charges + transport + adjustments')
+        self.assertContains(response, 'id="worker-charges-total"')
 
     def test_invoice_form_resolves_client_by_name_id_or_phone(self):
         user = get_user_model().objects.create_user(username='invoice-client-lookup-test')

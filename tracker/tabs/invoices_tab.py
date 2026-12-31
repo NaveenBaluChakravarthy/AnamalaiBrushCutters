@@ -97,7 +97,15 @@ class InvoicesTab(OwnerScopedCrudTab):
     def _form_context(self, request, form, date_formset, page_title, instance=None):
         group_members_data = self.get_member_payload(request)
         existing_member_rows_by_date = []
+        invoice_grand_total = Decimal('0.00')
         if instance is not None:
+            labor_total = sum(
+                (item.invoice_line_total for item in instance.member_work_items.all()),
+                Decimal('0.00'),
+            ).quantize(Decimal('0.01'))
+            invoice_grand_total = (
+                labor_total + instance.transport_charges + instance.adjustments
+            ).quantize(Decimal('0.01'))
             for invoice_date in instance.invoice_dates.select_related('group').prefetch_related('invoice__member_work_items__worker'):
                 date_rows = []
                 for item in invoice_date.invoice.member_work_items.select_related('worker').filter(work_date=invoice_date.date):
@@ -118,6 +126,7 @@ class InvoicesTab(OwnerScopedCrudTab):
             'existing_member_rows_by_date': existing_member_rows_by_date,
             'client_options': form.client_options,
             'date_formset': date_formset,
+            'invoice_grand_total': invoice_grand_total,
         }
 
 
