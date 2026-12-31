@@ -107,8 +107,8 @@ admin.site.get_urls = _get_admin_urls(admin.site.get_urls)
 
 @admin.register(Worker)
 class WorkerAdmin(admin.ModelAdmin):
-    list_display = ('worker_id', 'name', 'owner', 'hourly_wage', 'group', 'machine_number', 'phone_number', 'created_at')
-    search_fields = ('worker_id', 'name', 'bank_account_number', 'machine_number__chassis_number', 'group__name', 'owner__username')
+    list_display = ('worker_id', 'name', 'aadhaar', 'owner', 'hourly_wage', 'group', 'machine_number', 'phone_number', 'created_at')
+    search_fields = ('worker_id', 'name', 'aadhaar', 'bank_account_number', 'machine_number__chassis_number', 'group__name', 'owner__username')
 
 
 @admin.register(Client)

@@ -29,6 +29,7 @@
                     <th>Photo</th>
                     <th>Worker ID</th>
                     <th>Name</th>
+                    <th>Aadhaar</th>
                     <th>Phone</th>
                     <th>Hourly Wage</th>
                     <th>Group</th>
@@ -51,6 +52,7 @@
                     </td>
                     <td><strong>{{ worker.worker_id }}</strong></td>
                     <td> {{ worker.name }}</td>
+                    <td> {% if worker.aadhaar %}{{ worker.aadhaar }}{% else %}<span class = "muted">-</span>{% endif %}</td>
                     <td> {{ worker.phone_number }}</td>
                     <td> {% if worker.hourly_wage %}{{ worker.hourly_wage }}{% else %}<span class = "muted">-</span>{% endif %}</td>
                     <td> {% if worker.group %}{{ worker.group.name }}{% else %}<span class = "muted">-</span>{% endif %}</td>
@@ -73,7 +75,7 @@
                 </tr>
                 {% empty %}
                 <tr>
-                    <td colspan = "11" class = "muted">No workers found</td>
+                    <td colspan = "12" class = "muted">No workers found</td>
                 </tr>
                 {% endfor %}
             </tbody>

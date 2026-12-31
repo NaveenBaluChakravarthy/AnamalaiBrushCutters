@@ -69,6 +69,7 @@ class WorkerForm(forms.ModelForm):
             'worker_id',
             'name',
             'hourly_wage',
+            'aadhaar',
             'bank_account_number',
             'bank_name',
             'bank_branch_code',

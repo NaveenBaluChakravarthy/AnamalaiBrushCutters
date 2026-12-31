@@ -32,7 +32,8 @@ class WorkersTab(OwnerScopedCrudTab):
                 Q(name__icontains = search_query) |
                 Q(group__name__icontains = search_query) |
                 Q(machine_number__chassis_number__icontains = search_query) |
-                Q(phone_number__icontains = search_query)
+                Q(phone_number__icontains = search_query) |
+                Q(aadhaar__icontains = search_query)
             )
         return queryset
 

@@ -143,6 +143,30 @@ class NavigationTabsTests(TestCase):
         self.assertEqual(summary_response.context['worker_count'], 2)
         self.assertContains(summary_response, '2 workers')
 
+    def test_worker_aadhaar_is_saved_and_listed(self):
+        user = get_user_model().objects.create_user(username='worker-aadhaar-test')
+        self.client.force_login(user)
+
+        response = self.client.post(reverse('tracker:worker-create'), {
+            'worker_id': 'WRK-AADHAAR',
+            'name': 'Aadhaar Worker',
+            'aadhaar': '1234-5678-9012',
+            'bank_account_number': '123',
+            'bank_name': 'Test Bank',
+            'bank_branch_code': '001',
+            'phone_number': '555-0102',
+        })
+
+        self.assertEqual(response.status_code, 302)
+        worker = Worker.objects.get(worker_id='WRK-AADHAAR')
+        self.assertEqual(worker.aadhaar, '1234-5678-9012')
+
+        list_response = self.client.get(reverse('tracker:worker-list'))
+        self.assertContains(list_response, '1234-5678-9012')
+
+        search_response = self.client.get(reverse('tracker:worker-list'), {'q': '5678'})
+        self.assertContains(search_response, 'Aadhaar Worker')
+
     def test_worker_create_form_shows_only_unassigned_owned_machines(self):
         user = get_user_model().objects.create_user(username='worker-machine-form-test')
         assigned_machine = create_machine(user, 'M-ASSIGNED')

@@ -23,6 +23,7 @@ class Worker(models.Model):
     worker_id = models.CharField(max_length = 20, unique = True)
     name = models.CharField(max_length = 150)
     hourly_wage = models.DecimalField(max_digits = 10, decimal_places = 2, null = True, blank = True)
+    aadhaar = models.CharField(max_length = 20, blank = True)
     bank_account_number = models.CharField(max_length = 40)
     bank_name = models.CharField(max_length = 120)
     bank_branch_code = models.CharField(max_length = 40)

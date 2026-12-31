@@ -45,7 +45,7 @@
                     <td><span {% if row.net_balance < 0 %}class="text-negative"{% endif %}>{{ row.net_balance }}</span></td>
                     <td>
                         {% if row.is_past_worker %}
-                        <button class = "btn btn-compact" type = "button" disabled title = "Past workers cannot receive payments">Record Payment</button>
+                        <a class = "btn btn-compact" href = "javascript:void(0)"><span style="color: #6c757d;">Suspended</span></a>
                         {% else %}
                         <a class = "btn btn-compact" href = "{% url 'tracker:worker-summary-payment' row.worker.pk %}">Record Payment</a>
                         {% endif %}
