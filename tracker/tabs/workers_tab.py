@@ -1,8 +1,6 @@
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.contrib import messages
-from decimal import Decimal
-
 from ..forms import WorkerForm
 from ..models import Worker, Group
 from .base import OwnerScopedCrudTab, TabDefinition
@@ -72,18 +70,6 @@ class WorkersTab(OwnerScopedCrudTab):
             and 'worker' in worker.group.name.casefold()
         )
 
-    @staticmethod
-    def _outstanding_balance(worker):
-        total_earnings = sum(
-            (item.worker_earnings for item in worker.invoice_work_items.all()),
-            Decimal('0.00')
-        )
-        total_payments = sum(
-            (payment.amount for payment in worker.payments.all()),
-            Decimal('0.00')
-        )
-        return (total_earnings - total_payments).quantize(Decimal('0.01'))
-
     def suspend(self, request, pk):
         if request.method != 'POST':
             return redirect(self.definition.route_name)
@@ -91,14 +77,6 @@ class WorkersTab(OwnerScopedCrudTab):
         instance = get_object_or_404(self.get_queryset(request), pk=pk)
         if self._is_past_worker(instance):
             messages.info(request, f'{instance.name} is already suspended.')
-            return redirect(self.definition.route_name)
-
-        balance = self._outstanding_balance(instance)
-        if balance != Decimal('0.00'):
-            messages.error(
-                request,
-                f'Cannot suspend {instance.name}. Outstanding balance must be zero (current balance: {balance}).'
-            )
             return redirect(self.definition.route_name)
 
         past_group = (
@@ -129,14 +107,6 @@ class WorkersTab(OwnerScopedCrudTab):
         return kwargs
 
     def post_save(self, request, instance, form):
-        # suspend_worker = (
-        #     'suspend_worker' in request.POST
-        #     or 'suspend' in request.POST
-        #     or 'is_suspended' in request.POST
-        # )
-        # if suspend_worker:
-        #     return self.suspend(request, instance.pk)
-
         group = instance.group
         if group and 'past' in group.name.casefold() and 'worker' in group.name.casefold():
             if instance.machine_number_id:

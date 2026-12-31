@@ -298,7 +298,7 @@ class NavigationTabsTests(TestCase):
         machine.refresh_from_db()
         self.assertFalse(hasattr(machine, 'worker'))
 
-    def test_worker_can_be_suspended_with_zero_balance(self):
+    def test_worker_can_be_suspended_with_no_balance(self):
         user = get_user_model().objects.create_user(username='worker-suspend-test')
         machine = create_machine(user, 'M-SUSPEND')
         worker = Worker.objects.create(
@@ -313,15 +313,7 @@ class NavigationTabsTests(TestCase):
         )
         self.client.force_login(user)
 
-        response = self.client.post(reverse('tracker:worker-update', args=[worker.pk]), {
-            'worker_id': worker.worker_id,
-            'name': worker.name,
-            'bank_account_number': worker.bank_account_number,
-            'bank_name': worker.bank_name,
-            'bank_branch_code': worker.bank_branch_code,
-            'phone_number': worker.phone_number,
-            'suspend_worker': 'on',
-        })
+        response = self.client.post(reverse('tracker:worker-suspend', args=[worker.pk]))
 
         self.assertEqual(response.status_code, 302)
         worker.refresh_from_db()
@@ -333,7 +325,7 @@ class NavigationTabsTests(TestCase):
 
         list_response = self.client.get(reverse('tracker:worker-summary-list'))
         self.assertContains(list_response, 'Past Workers')
-        self.assertContains(list_response, 'disabled')
+        self.assertContains(list_response, 'Suspended')
         payment_response = self.client.post(
             reverse('tracker:worker-summary-payment', args=[worker.pk]),
             {
@@ -345,13 +337,13 @@ class NavigationTabsTests(TestCase):
         self.assertRedirects(payment_response, reverse('tracker:worker-summary-list'))
         self.assertFalse(WorkerPayment.objects.filter(worker=worker).exists())
 
-    def test_worker_cannot_be_suspended_with_outstanding_balance(self):
-        user = get_user_model().objects.create_user(username='worker-suspend-blocked-test')
-        machine = create_machine(user, 'M-SUSPEND-BLOCKED')
+    def test_worker_can_be_suspended_with_outstanding_balance(self):
+        user = get_user_model().objects.create_user(username='worker-suspend-outstanding-test')
+        machine = create_machine(user, 'M-SUSPEND-OUTSTANDING')
         worker = Worker.objects.create(
             owner=user,
-            worker_id='WRK-SUSPEND-BLOCKED',
-            name='Blocked Suspend Worker',
+            worker_id='WRK-SUSPEND-OUTSTANDING',
+            name='Outstanding Suspend Worker',
             bank_account_number='123',
             bank_name='Test Bank',
             bank_branch_code='001',
@@ -376,8 +368,10 @@ class NavigationTabsTests(TestCase):
         self.assertRedirects(response, reverse('tracker:worker-list'))
         worker.refresh_from_db()
         machine.refresh_from_db()
-        self.assertNotIn('past', (worker.group.name if worker.group else '').casefold())
-        self.assertEqual(worker.machine_number, machine)
+        self.assertIn('past', worker.group.name.casefold())
+        self.assertIn('worker', worker.group.name.casefold())
+        self.assertIsNone(worker.machine_number)
+        self.assertFalse(hasattr(machine, 'worker'))
 
     def test_worker_update_uses_suspend_button_not_checkbox(self):
         user = get_user_model().objects.create_user(username='worker-suspend-button-test')
